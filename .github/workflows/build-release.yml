@@ -98,27 +98,19 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          RELEASE_OLD_KEYSTORE_BASE64: ${{ secrets.RELEASE_OLD_KEYSTORE_BASE64 }}
-          RELEASE_OLD_STORE_PASSWORD: ${{ secrets.RELEASE_OLD_STORE_PASSWORD }}
-          RELEASE_OLD_KEY_ALIAS: ${{ secrets.RELEASE_OLD_KEY_ALIAS }}
-          RELEASE_OLD_KEY_PASSWORD: ${{ secrets.RELEASE_OLD_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          # No fallback keys: a release must never be signed with a key that is not the project's.
-          for v in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD \
-                   RELEASE_OLD_KEYSTORE_BASE64 RELEASE_OLD_STORE_PASSWORD RELEASE_OLD_KEY_ALIAS RELEASE_OLD_KEY_PASSWORD; do
+          # No fallback keys: a release must never be signed with a key that is not this fork's own.
+          for v in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
             if [ -z "${!v:-}" ]; then
               echo "ERROR: repository secret $v is not set"
               exit 1
             fi
           done
-          echo "Restoring release keystores from secrets..."
+          echo "Restoring the release keystore from secrets..."
           echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/cortex-release.keystore
-          echo "$RELEASE_OLD_KEYSTORE_BASE64" | base64 -d > app/cortex-release-old.keystore
-          chmod 0600 app/cortex-release.keystore app/cortex-release-old.keystore
+          chmod 0600 app/cortex-release.keystore
           keytool -list -keystore app/cortex-release.keystore -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
-          keytool -list -keystore app/cortex-release-old.keystore -storepass "$RELEASE_OLD_STORE_PASSWORD" -alias "$RELEASE_OLD_KEY_ALIAS" >/dev/null
-          test -s signing/cortex.lineage
 
       - name: Cache cortex-hook Libraries
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -429,17 +421,12 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          RELEASE_OLD_STORE_PASSWORD: ${{ secrets.RELEASE_OLD_STORE_PASSWORD }}
-          RELEASE_OLD_KEY_ALIAS: ${{ secrets.RELEASE_OLD_KEY_ALIAS }}
-          RELEASE_OLD_KEY_PASSWORD: ${{ secrets.RELEASE_OLD_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
           APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
           ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
           KS_FILE="app/cortex-release.keystore"
-          OLD_KS_FILE="app/cortex-release-old.keystore"
-          LINEAGE="signing/cortex.lineage"
           echo "Using build-tools: $BUILD_TOOLS_DIR"
 
           mkdir -p release-apks
@@ -450,18 +437,12 @@ jobs:
           echo "Found 64-bit APK: $ARM64_RAW"
           echo "Found 32-bit APK: $ARM32_RAW"
 
-          # Signing key rotation (APK Signature Scheme v3.x): the APK carries the proof that the new
-          # key succeeds the old one (signing/cortex.lineage). Android 13+ uses the new key (v3.1
-          # block); older devices keep seeing the original key, so installed copies keep updating.
+          # This fork signs with its own single release key (no upstream key rotation):
+          # the APK carries exactly one signer, this fork's certificate.
           sign_apk() {
             "$APKSIGNER" sign \
-              --ks "$OLD_KS_FILE" --ks-key-alias "$RELEASE_OLD_KEY_ALIAS" \
-              --ks-pass "pass:$RELEASE_OLD_STORE_PASSWORD" --key-pass "pass:$RELEASE_OLD_KEY_PASSWORD" \
-              --next-signer \
               --ks "$KS_FILE" --ks-key-alias "$RELEASE_KEY_ALIAS" \
               --ks-pass "pass:$RELEASE_STORE_PASSWORD" --key-pass "pass:$RELEASE_KEY_PASSWORD" \
-              --lineage "$LINEAGE" \
-              --rotation-min-sdk-version 33 \
               --out "$2" "$1"
           }
 
@@ -506,22 +487,16 @@ jobs:
           sign_apk release-apks/arm32-aligned.apk release-apks/Cortex-armeabi-v7a-signed.apk
           rm -f release-apks/arm32-aligned.apk
 
-          # Verify signatures, certificates and the rotation lineage
+          # Verify signatures: exactly one signer, and it must be this fork's own certificate
           fingerprint() {
             keytool -list -v -keystore "$1" -storepass "$2" -alias "$3" | awk '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}'
           }
           NEW_FP=$(fingerprint "$KS_FILE" "$RELEASE_STORE_PASSWORD" "$RELEASE_KEY_ALIAS")
-          OLD_FP=$(fingerprint "$OLD_KS_FILE" "$RELEASE_OLD_STORE_PASSWORD" "$RELEASE_OLD_KEY_ALIAS")
-          if [ -z "$NEW_FP" ] || [ -z "$OLD_FP" ] || [ "$NEW_FP" = "$OLD_FP" ]; then
-            echo "ERROR: could not read two different certificate fingerprints (new='$NEW_FP' old='$OLD_FP')"
+          if [ -z "$NEW_FP" ]; then
+            echo "ERROR: could not read the signing certificate fingerprint"
             exit 1
           fi
-          echo "New signing certificate SHA-256: $NEW_FP"
-          echo "Old signing certificate SHA-256: $OLD_FP"
-
-          LINEAGE_OUT=$("$APKSIGNER" lineage --in "$LINEAGE" --print-certs)
-          echo "$LINEAGE_OUT" | tr 'A-Z' 'a-z' | grep -q "$OLD_FP" || { echo "ERROR: lineage does not contain the old certificate"; exit 1; }
-          echo "$LINEAGE_OUT" | tr 'A-Z' 'a-z' | grep -q "$NEW_FP" || { echo "ERROR: lineage does not contain the new certificate"; exit 1; }
+          echo "Signing certificate SHA-256: $NEW_FP"
 
           for apk in release-apks/Cortex-arm64-v8a-signed.apk release-apks/Cortex-armeabi-v7a-signed.apk; do
             CERT_OUT=$("$APKSIGNER" verify --verbose --print-certs "$apk")
@@ -531,15 +506,10 @@ jobs:
               exit 1
             fi
             echo "$CERT_OUT" | grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" || { echo "ERROR: $apk has no valid v2 signature"; exit 1; }
-            echo "$CERT_OUT" | grep -q "Verified using v3.1 scheme (APK Signature Scheme v3.1): true" || { echo "ERROR: $apk has no valid v3.1 (key rotation) signature"; exit 1; }
-            V31_FP=$(echo "$CERT_OUT" | awk '/V3\.1 Signer:.*certificate SHA-256 digest:/ {print tolower($NF); exit}')
-            V30_FP=$(echo "$CERT_OUT" | awk '/V3\.0 Signer:.*certificate SHA-256 digest:/ {print tolower($NF); exit}')
-            if [ "$V31_FP" != "$NEW_FP" ]; then
-              echo "ERROR: $apk v3.1 signer is '$V31_FP', expected the new certificate $NEW_FP"
-              exit 1
-            fi
-            if [ "$V30_FP" != "$OLD_FP" ]; then
-              echo "ERROR: $apk v3.0 signer is '$V30_FP', expected the original certificate $OLD_FP"
+            echo "$CERT_OUT" | grep -q "Verified using v3 scheme (APK Signature Scheme v3): true" || { echo "ERROR: $apk has no valid v3 signature"; exit 1; }
+            SIGNER_FPS=$(echo "$CERT_OUT" | grep -oE "certificate SHA-256 digest: [0-9a-f]+" | awk '{print tolower($NF)}' | sort -u)
+            if [ "$SIGNER_FPS" != "$NEW_FP" ]; then
+              echo "ERROR: $apk signer(s) '$SIGNER_FPS', expected only this fork's certificate $NEW_FP"
               exit 1
             fi
           done
