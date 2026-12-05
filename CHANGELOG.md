@@ -4,6 +4,21 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.4 (2026-12-05)
+
+### Fixed
+
+- **A dynamic Go program could not start any program**: its own `fork/exec` failed with
+  "permission denied". Go programs make their system calls themselves, so before one starts,
+  Cortex adds code of its own to its file that maps its paths into the rootfs and starts the
+  programs it asks for the way Cortex starts them. Only static Go programs and ones built for
+  Android were prepared that way; a Go program built with a C library (cgo) asks for Ubuntu's
+  linker and was started unprepared, so its calls went straight to the kernel, which refuses to
+  start the files of the app's storage. Antigravity's language server is such a program: it
+  could not start its plug-ins (Google Drive and the others) or its sidecars. Dynamic Go
+  programs are now prepared like the others, and one whose build-ID note was dropped by the
+  system linker is now recognised by the build information the Go runtime keeps in the program.
+
 ## 1.29.3 (2026-12-05)
 
 ### Fixed

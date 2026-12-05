@@ -314,9 +314,11 @@ static int cortex_execve(const char *filename, char *const argv[], char *const e
         struct exec_probe probe;
         const char *elf_target = select_exec_target(target, resolved_target, sizeof(resolved_target), &probe);
         if (probe.is_elf && !probe.is_dynamic) static_elf = elf_target;
-        // A Go program built for Android asks for Android's linker, so it is started like the dynamic
-        // ones, but it makes its own system calls: it gets the code of the static Go programs (#42)
-        if (probe.is_dynamic && probe.android_interp) prepare_static_program_ex(elf_target, 1);
+        // A dynamic Go program is started like the dynamic ones, but it makes its own system
+        // calls: it gets the code of the static Go programs. One kind asks for Android's linker
+        // (GOOS=android, #42); the other, built with a C library (cgo), asks for Ubuntu's, like
+        // Antigravity's language server, whose plug-ins the kernel refused to start for it.
+        if (probe.is_dynamic) prepare_static_program_ex(elf_target, 1);
 
         // 1. Transparently route dynamically linked glibc ELF binaries through ld.so
         // Note: Statically linked binaries (PT_INTERP absent, e.g. Meta Muse Code) must execute directly!
@@ -989,7 +991,7 @@ static int cortex_posix_spawn(pid_t *pid, const char *path,
     int ret = -1;
     if (has_ld_so && strcmp(elf_target, ld_so) != 0) {
         ensure_exec_bit(elf_target, probe.mode);
-        if (probe.android_interp) prepare_static_program_ex(elf_target, 1); // a Go program built for Android (#42)
+        prepare_static_program_ex(elf_target, 1); // a dynamic Go program gets the Go code (see execve)
 
         char hook_buf[PATH_MAX];
         const char *hook_so = cortex_hook_library(hook_buf, sizeof(hook_buf));

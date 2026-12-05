@@ -208,6 +208,34 @@ static int read_elf_phdrs(int fd, uint16_t *machine, struct cortex_phdr *ph, int
     return phnum;
 }
 
+// The build information the Go runtime keeps in the program itself starts with a magic word in a
+// loadable segment (debug/buildinfo reads it from there). A Go program linked against a C library
+// (cgo, the usual build of the bigger Go programs) is linked by the system's linker, which drops
+// the build-ID note below; this is what is left of it then.
+static int elf_has_go_buildinfo(int fd, const struct cortex_phdr *ph, int n) {
+    static const unsigned char magic[14] = { 0xff, ' ', 'G', 'o', ' ', 'b', 'u', 'i', 'l', 'd', 'i', 'n', 'f', ':' };
+    enum { CHUNK = 1 << 20, KEEP = 16 };
+    unsigned char *buf = (unsigned char *)malloc(CHUNK + KEEP);
+    if (!buf) return 0;
+    int found = 0;
+    for (int i = 0; i < n && !found; i++) {
+        if (ph[i].type != 1 /* PT_LOAD */ || ph[i].filesz == 0) continue;
+        uint64_t pos = 0;
+        while (pos < ph[i].filesz && !found) {
+            uint64_t want = ph[i].filesz - pos;
+            if (want > CHUNK + KEEP) want = CHUNK + KEEP;
+            ssize_t got = pread(fd, buf, (size_t)want, (off_t)(ph[i].offset + pos));
+            if (got <= KEEP) break;
+            for (ssize_t o = 0; o + 14 <= got && !found; o++)
+                found = memcmp(buf + o, magic, sizeof(magic)) == 0;
+            if (pos + (uint64_t)got >= ph[i].filesz) break;
+            pos += (uint64_t)got - KEEP; // the last bytes are read again: a word is never split
+        }
+    }
+    free(buf);
+    return found;
+}
+
 // Whether the ELF has a Go build-ID note: Go programs make their own system calls and never these.
 static int elf_is_go(int fd, const struct cortex_phdr *ph, int n) {
     for (int i = 0; i < n; i++) {
@@ -216,7 +244,7 @@ static int elf_is_go(int fd, const struct cortex_phdr *ph, int n) {
         if (pread(fd, note, sizeof(note), (off_t)ph[i].offset) != sizeof(note)) continue;
         if (rd32(note) == 4 && memcmp(note + 12, "Go\0\0", 4) == 0) return 1;
     }
-    return 0;
+    return elf_has_go_buildinfo(fd, ph, n);
 }
 
 #define CORTEX_STATIC_XATTR "user.cortex.seccomp"
@@ -247,9 +275,11 @@ static void static_marker(const struct stat *st, char *buf, size_t size) {
 // one fstat and one getxattr; without extended attributes it is scanned again each time. Returns the
 // number of patched calls, 0 when there was nothing to do, -1 when the file could not be handled
 // (it is then started as it is).
-// go_only: leave the file alone unless it is an AArch64 Go program. That is for a program that asks for
-// Android's linker (GOOS=android): it is started like the dynamic ones, but it makes its own system
-// calls, so it gets the code of the static Go programs (#42).
+// go_only: leave the file alone unless it is an AArch64 Go program. That is for the dynamic Go
+// programs: they are started like the dynamic ones, but they make their own system calls, so they
+// get the code of the static Go programs. There are two kinds: one that asks for Android's linker
+// (GOOS=android, #42), and one built with a C library (cgo) that asks for Ubuntu's linker, like
+// Antigravity's language server, whose plug-ins the kernel refused to start for it.
 static int prepare_static_program_ex(const char *path, int go_only) {
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
@@ -272,15 +302,19 @@ static int prepare_static_program_ex(const char *path, int go_only) {
     struct cortex_phdr ph[64];
     uint16_t machine = 0;
     int n = read_elf_phdrs(fd, &machine, ph, 64);
-    if (go_only && !(n >= 0 && machine == EM_AARCH64 && elf_is_go(fd, ph, n))) {
+    int is_go = n >= 0 && elf_is_go(fd, ph, n);
+    if (go_only && !(n >= 0 && machine == EM_AARCH64 && is_go)) {
+        // Not a Go program: the answer is remembered, so that looking at every dynamic program
+        // that is started does not look through its segments again.
+        if (n >= 0) fsetxattr(fd, CORTEX_STATIC_XATTR, marker, strlen(marker), 0);
         close(fd);
         return 0;
     }
-    if (n < 0 || (machine != EM_AARCH64 && machine != EM_ARM) || elf_is_go(fd, ph, n)) {
+    if (n < 0 || (machine != EM_AARCH64 && machine != EM_ARM) || is_go) {
         // A Go program has no C library for the hook to be loaded into: it gets code of its own
         int go_rc = 0;
 #ifdef CORTEX_HAVE_GOSYS
-        if (n >= 0 && machine == EM_AARCH64 && elf_is_go(fd, ph, n)) go_rc = prepare_go_program(fd, path, &st);
+        if (n >= 0 && machine == EM_AARCH64 && is_go) go_rc = prepare_go_program(fd, path, &st);
 #endif
         if (n >= 0 && go_rc >= 0) {
             struct stat after;
