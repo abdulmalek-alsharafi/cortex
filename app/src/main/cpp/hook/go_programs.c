@@ -14,7 +14,8 @@
 // Before such a program (AArch64, Go 1.19 or newer) starts, Cortex changes its file in place, once:
 //   - the code of gosys/gosys.c is put after the program's code, in the zero padding that the Go
 //     linker leaves between its segments (the segment is made longer, and executable if it only
-//     was readable),
+//     was readable) — or, for a program an external linker packed with no padding at all, in
+//     room made for it by inserting zeros where two segments' file bytes meet,
 //   - zero-filled memory for it is added to the end of the program's data segment,
 //   - the "svc #0" of Syscall6 becomes a branch to a few instructions in that code, which call it
 //     and go back to the instruction after the "svc".
@@ -34,6 +35,7 @@
 struct go_ph {
     uint32_t type, flags;
     uint64_t offset, vaddr, filesz, memsz;
+    uint64_t align;
     uint64_t pos; // where the entry is in the file
 };
 
@@ -60,6 +62,7 @@ static int go_read_phdrs(int fd, struct go_ph *ph, uint16_t *etype, uint16_t *ma
         ph[i].vaddr = go_rd64(e + 16);
         ph[i].filesz = go_rd64(e + 32);
         ph[i].memsz = go_rd64(e + 40);
+        ph[i].align = go_rd64(e + 48);
         ph[i].pos = pos;
     }
     return phnum;
@@ -279,6 +282,177 @@ static int go_branches(uint64_t cave_v, uint64_t site_v, uint32_t *to_thunk, uin
     return *to_thunk && *to_entry && *back;
 }
 
+// A place for the code: the end of a loadable segment, in the padding up to the next one. Only
+// zeros may be written over. With `relaxed` the next segment need not start on a 16K boundary;
+// the pages of the lengthened segment and the pages of the next one only must not be the same
+// page (the form the search takes after room has been made, see go_make_room). Returns the host
+// segment's number in the program header table, or -1.
+static int go_find_cave(int fd, const struct go_ph *ph, const int *order, int nl, uint64_t file_size,
+                        int relaxed, uint64_t *cave_v_out, uint64_t *cave_off_out) {
+    uint64_t total = GOSYS_BLOB_SIZE;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int k = 0; k + 1 < nl; k++) {
+            const struct go_ph *s = &ph[order[k]], *nx = &ph[order[k + 1]];
+            if (pass == 0 ? !(s->flags & GO_PF_X) : (s->flags & GO_PF_W)) continue;
+            if (s->memsz != s->filesz || s->filesz == 0) continue;
+            uint64_t v = go_align_up(s->vaddr + s->filesz, 64);
+            uint64_t off = s->offset + (v - s->vaddr);
+            if (v + total > nx->vaddr) continue;
+            if (relaxed ? go_align_up(v + total, 0x4000) > (nx->vaddr & ~(uint64_t)0x3fff)
+                        : (nx->vaddr & 0x3fff) != 0)
+                continue;
+            if (off + total > nx->offset || off + total > file_size) continue;
+            // Only padding may be written over
+            uint64_t pad_from = s->offset + s->filesz, pad_len = off + total - pad_from;
+            unsigned char *pad = (unsigned char *)malloc(pad_len);
+            if (!pad) continue;
+            int zero = pread(fd, pad, pad_len, (off_t)pad_from) == (ssize_t)pad_len;
+            for (uint64_t i = 0; zero && i < pad_len; i++) zero = pad[i] == 0;
+            free(pad);
+            if (!zero) continue;
+            *cave_v_out = v;
+            *cave_off_out = off;
+            return order[k];
+        }
+    }
+    return -1;
+}
+
+#define GO_CAVE_INSERT 8192u // the least room made: a page multiple, and more than the code needs
+
+// Makes room for the code in a program that has none: a run of zero bytes inserted where one
+// segment's file bytes end and the next segment's begin — the layout of a program an external
+// linker packed (Antigravity's language server is one), which the padding search above can
+// never serve. Everything from that point on moves up by the inserted amount in the file, and
+// the offsets that name it (the program headers', the section headers', the section table's own)
+// move with it; no address changes, so the program loads exactly as before, with a hole of
+// zeros between two segments. The amount is a multiple of every shifted segment's alignment,
+// so each segment keeps the agreement between its address and its offset. Returns the number of
+// bytes inserted (0 when no segment pair qualifies), or -1 on an error; every check is made
+// before the first write. Undoing a patch does not take the room back out: the program keeps a
+// hole of zeros it never notices.
+static int64_t go_make_room(int wfd, int fd, const struct go_ph *ph, int n, const int *order, int nl,
+                            uint64_t file_size, uint64_t site_v, uint64_t *at_out) {
+    // The segment the code would go into if only its file bytes had room: the relaxed choice,
+    // and its file bytes must end exactly where the next segment's begin.
+    uint64_t total = GOSYS_BLOB_SIZE;
+    int host = -1;
+    uint64_t at = 0;
+    for (int pass = 0; pass < 2 && host < 0; pass++) {
+        for (int k = 0; k + 1 < nl && host < 0; k++) {
+            const struct go_ph *s = &ph[order[k]], *nx = &ph[order[k + 1]];
+            if (pass == 0 ? !(s->flags & GO_PF_X) : (s->flags & GO_PF_W)) continue;
+            if (s->memsz != s->filesz || s->filesz == 0) continue;
+            uint64_t v = go_align_up(s->vaddr + s->filesz, 64);
+            if (v + total > nx->vaddr) continue;
+            if (go_align_up(v + total, 0x4000) > (nx->vaddr & ~(uint64_t)0x3fff)) continue;
+            if (s->offset + s->filesz != nx->offset) continue;
+            uint32_t tb = 0, te = 0, bk = 0;
+            if (!go_branches(v, site_v, &tb, &te, &bk)) continue;
+            host = order[k];
+            at = nx->offset;
+        }
+    }
+    if (host < 0) return 0;
+    (void)host;
+
+    // No segment or section may span the point: the hole would split its bytes.
+    for (int i = 0; i < n; i++)
+        if (ph[i].filesz && ph[i].offset < at && at < ph[i].offset + ph[i].filesz) return 0;
+
+    unsigned char eh[64];
+    if (pread(fd, eh, sizeof(eh), 0) != (ssize_t)sizeof(eh)) return -1;
+    uint64_t phoff = go_rd64(eh + 32);
+    uint64_t shoff = go_rd64(eh + 40);
+    uint16_t shentsize = rd16(eh + 58), shnum = rd16(eh + 60);
+    if (phoff + (uint64_t)n * 56 > at) return 0; // the program header table itself must stay put
+
+    unsigned char *sh = NULL;
+    if (shoff != 0) {
+        if (shentsize != 64 || shnum == 0 || shnum > 4096) return 0;
+        if (shoff + (uint64_t)shnum * 64 > file_size) return 0;
+        sh = (unsigned char *)malloc((size_t)shnum * 64);
+        if (!sh) return -1;
+        if (pread(fd, sh, (size_t)shnum * 64, (off_t)shoff) != (ssize_t)((size_t)shnum * 64)) {
+            free(sh);
+            return -1;
+        }
+        for (int i = 0; i < shnum; i++) {
+            unsigned char *e = sh + (size_t)i * 64;
+            uint64_t off = go_rd64(e + 24), size = go_rd64(e + 32);
+            if (rd32(e + 4) != 8 /* SHT_NOBITS */ && size && off < at && at < off + size) {
+                free(sh);
+                return 0;
+            }
+        }
+    }
+
+    uint64_t amount = GO_CAVE_INSERT;
+    for (int i = 0; i < n; i++) {
+        if (ph[i].type != 1 /* PT_LOAD */ || ph[i].offset < at) continue;
+        uint64_t a = ph[i].align;
+        if (a > 1 && (a & (a - 1)) == 0) {
+            uint64_t need = go_align_up(GO_CAVE_INSERT, a);
+            if (need > amount) amount = need;
+        }
+    }
+    if (amount > (16u << 20)) {
+        free(sh);
+        return 0;
+    }
+
+    unsigned char *buf = (unsigned char *)malloc(1 << 20);
+    if (!buf) {
+        free(sh);
+        return -1;
+    }
+    int rc = 0;
+    if (ftruncate(wfd, (off_t)(file_size + amount)) != 0) rc = -1;
+    uint64_t pos = file_size;
+    while (rc == 0 && pos > at) { // the tail, moved up, last bytes first
+        uint64_t step = pos - at;
+        if (step > (1 << 20)) step = 1 << 20;
+        if (pread(fd, buf, (size_t)step, (off_t)(pos - step)) != (ssize_t)step) rc = -1;
+        else if (go_pwrite_all(wfd, buf, (size_t)step, pos - step + amount) != 0) rc = -1;
+        else pos -= step;
+    }
+    if (rc == 0) { // the hole itself is zeros
+        memset(buf, 0, 1 << 20);
+        pos = at;
+        while (rc == 0 && pos < at + amount) {
+            uint64_t step = at + amount - pos;
+            if (step > (1 << 20)) step = 1 << 20;
+            if (go_pwrite_all(wfd, buf, (size_t)step, pos) != 0) rc = -1;
+            else pos += step;
+        }
+    }
+    for (int i = 0; rc == 0 && i < n; i++) { // the program headers' offsets
+        if (ph[i].offset < at) continue;
+        unsigned char b[8];
+        go_wr64(b, ph[i].offset + amount);
+        rc = go_pwrite_all(wfd, b, 8, ph[i].pos + 8);
+    }
+    if (rc == 0 && sh) { // the section headers, and the table's own place in the ELF header
+        for (int i = 0; i < shnum; i++) {
+            unsigned char *e = sh + (size_t)i * 64;
+            uint64_t off = go_rd64(e + 24);
+            if (off >= at) go_wr64(e + 24, off + amount);
+        }
+        uint64_t new_shoff = shoff >= at ? shoff + amount : shoff;
+        if (new_shoff != shoff) {
+            unsigned char b[8];
+            go_wr64(b, new_shoff);
+            rc = go_pwrite_all(wfd, b, 8, 40);
+        }
+        if (rc == 0) rc = go_pwrite_all(wfd, sh, (size_t)shnum * 64, new_shoff);
+    }
+    free(buf);
+    free(sh);
+    if (rc != 0) return -1;
+    *at_out = at;
+    return (int64_t)amount;
+}
+
 // Adds the code to the program, or brings it up to date. Returns 1 when it changed the file, 0 when
 // there was nothing to do (not a Go program of a kind the code can serve, or already done), -1 when
 // the file could not be changed (it is started as it is).
@@ -402,29 +576,28 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
     }
 
     // A place for the code: the end of a segment that is followed by padding up to the next one
-    uint64_t total = GOSYS_BLOB_SIZE;
-    int text = -1;
+    uint64_t file_size = (uint64_t)st->st_size;
     uint64_t cave_v = 0, cave_off = 0;
-    for (int pass = 0; pass < 2 && text < 0; pass++) {
-        for (int k = 0; k + 1 < nl && text < 0; k++) {
-            const struct go_ph *s = &ph[order[k]], *nx = &ph[order[k + 1]];
-            if (pass == 0 ? !(s->flags & GO_PF_X) : (s->flags & GO_PF_W)) continue;
-            if (s->memsz != s->filesz || s->filesz == 0) continue;
-            uint64_t v = go_align_up(s->vaddr + s->filesz, 64);
-            uint64_t off = s->offset + (v - s->vaddr);
-            if (v + total > nx->vaddr || (nx->vaddr & 0x3fff) != 0) continue;
-            if (off + total > nx->offset || off + total > (uint64_t)st->st_size) continue;
-            // Only padding may be written over
-            uint64_t pad_from = s->offset + s->filesz, pad_len = off + total - pad_from;
-            unsigned char *pad = (unsigned char *)malloc(pad_len);
-            if (!pad) continue;
-            int zero = pread(fd, pad, pad_len, (off_t)pad_from) == (ssize_t)pad_len;
-            for (uint64_t i = 0; zero && i < pad_len; i++) zero = pad[i] == 0;
-            free(pad);
-            if (!zero) continue;
-            text = order[k];
-            cave_v = v;
-            cave_off = off;
+    int text = go_find_cave(fd, ph, order, nl, file_size, 0, &cave_v, &cave_off);
+    if (text < 0) {
+        // No padding anywhere: a program an external linker packed. Room is made for the code
+        // first, and the search runs again with the relaxed end-of-segment rule.
+        wfd = go_open_for_write(fd, st, path, &made_writable);
+        if (wfd < 0) {
+            rc = -1;
+            goto done;
+        }
+        uint64_t at = 0;
+        int64_t made = go_make_room(wfd, fd, ph, n, order, nl, file_size, site_v, &at);
+        if (made < 0) {
+            rc = -1;
+            goto done;
+        }
+        if (made > 0) {
+            file_size += (uint64_t)made;
+            if (at <= (uint64_t)site_off) site_off += made; // the call site moved with the tail
+            if (go_read_phdrs(fd, ph, &etype, &machine) == n)
+                text = go_find_cave(fd, ph, order, nl, file_size, 1, &cave_v, &cave_off);
         }
     }
     int rw = order[nl - 1];
@@ -442,10 +615,12 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
     info.site_file_off = (uint64_t)site_off;
     go_build_image(img, &strings, cave_v, scratch_v, to_entry, back, &info);
 
-    wfd = go_open_for_write(fd, st, path, &made_writable);
     if (wfd < 0) {
-        rc = -1;
-        goto done;
+        wfd = go_open_for_write(fd, st, path, &made_writable);
+        if (wfd < 0) {
+            rc = -1;
+            goto done;
+        }
     }
     // The code first and the call site last: whatever is cut short leaves a program that runs
     unsigned char sz[16];

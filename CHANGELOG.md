@@ -4,6 +4,19 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.5 (2026-12-05)
+
+### Fixed
+
+- **A dynamic Go program packed by the system linker still could not start any program**: the
+  preparation of 1.29.4 found no place for the code it adds. That code goes into the zero
+  padding between a program's segments, and a program linked by the system linker (Antigravity's
+  language server is one) has its segments packed with no padding at all, so it was silently
+  left unprepared and its `fork/exec` still failed with "permission denied". When no padding is
+  found now, room is made for the code: zero bytes are inserted where one segment's file bytes
+  end and the next segment's begin, and the offsets that name what moved are moved with it. No
+  address changes, so the program loads exactly as before.
+
 ## 1.29.4 (2026-12-05)
 
 ### Fixed
