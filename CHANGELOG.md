@@ -4,6 +4,18 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.3 (2026-12-05)
+
+### Fixed
+
+- **The Desktop screen stayed black** (only the mouse pointer showed). The VNC client offered the
+  ExtendedDesktopSize encoding, and Ubuntu 26.04's Xvnc answers a client that offers it with size and
+  cursor rectangles only — it never sends the framebuffer, so the desktop ran unseen (checked against
+  the real server: the same handshake without that one encoding receives the whole screen at once).
+  The client no longer offers it; DesktopSize is still offered. As a trade-off the running desktop is
+  no longer resized live from the screen: it keeps the size it was started at, which the app chooses
+  when it starts it, and the screen scales it to fit.
+
 ## 1.29.2 (2026-12-04)
 
 ### Fixed

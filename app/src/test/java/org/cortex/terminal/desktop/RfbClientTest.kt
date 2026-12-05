@@ -104,7 +104,7 @@ class RfbClientTest {
         val encodings = readSetup(p)
         assertEquals("resize 4 3", p.recorder.next())
         assertEquals("cortex:1", p.client.desktopName)
-        for (e in listOf(RfbClient.ENCODING_RAW, RfbClient.ENCODING_COPY_RECT, RfbClient.PSEUDO_EXTENDED_DESKTOP_SIZE,
+        for (e in listOf(RfbClient.ENCODING_RAW, RfbClient.ENCODING_COPY_RECT,
             RfbClient.PSEUDO_CURSOR, RfbClient.PSEUDO_EXTENDED_CLIPBOARD)) {
             assertTrue("encoding $e", encodings.contains(e))
         }

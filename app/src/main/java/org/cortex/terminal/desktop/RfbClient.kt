@@ -16,8 +16,8 @@ import java.util.zip.Inflater
  * socket only the app can open, so it asks for no password ("None" security). The framebuffer is kept
  * as ARGB ints (as Android's Bitmap.setPixels() takes them); pixels come as Raw rectangles (no
  * compression: the socket is in the same phone) and CopyRect, the cursor's shape as its own pseudo
- * rectangle, the size of the screen through ExtendedDesktopSize (the client can ask for a new one when
- * the phone turns), and the clipboard as UTF-8 through TigerVNC's extended clipboard.
+ * rectangle, and the clipboard as UTF-8 through TigerVNC's extended clipboard. The screen keeps the
+ * size the server was started with (see the encodings in the handshake for why it is not renegotiated).
  *
  * Plain Kotlin on streams, so that it is tested on a computer against a real Xvnc.
  */
@@ -130,8 +130,12 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
             writeByte(8)
             writeByte(0)
             write(ByteArray(3))
+            // ExtendedDesktopSize is NOT offered: Ubuntu 26.04's Xvnc answers a client that offers
+            // it with size and cursor rectangles only and never sends the framebuffer itself
+            // (checked against the real server: the same handshake without it gets the whole screen
+            // at once), which left the Desktop screen black but for the pointer. DesktopSize stays.
             val encodings = intArrayOf(
-                ENCODING_COPY_RECT, ENCODING_RAW, PSEUDO_EXTENDED_DESKTOP_SIZE, PSEUDO_DESKTOP_SIZE,
+                ENCODING_COPY_RECT, ENCODING_RAW, PSEUDO_DESKTOP_SIZE,
                 PSEUDO_CURSOR, PSEUDO_LAST_RECT, PSEUDO_EXTENDED_CLIPBOARD
             )
             writeByte(MSG_SET_ENCODINGS)
