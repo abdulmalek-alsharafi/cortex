@@ -76,9 +76,7 @@
     <string name="pref_cat_language">اللغة</string>
     <string name="pref_language_title">لغة التطبيق</string>
     <string name="pref_language_system">افتراضي النظام</string>
-    <string name="pref_cat_support">المجتمع والدعم</string>
-    <string name="pref_telegram_title">الدعم عبر Telegram</string>
-    <string name="pref_telegram_summary">راسل المطوّر على Telegram: @ratzgn</string>
+    <string name="pref_cat_support">التشخيصات</string>
     <string name="pref_bug_report_title">إرسال تقرير خطأ</string>
     <string name="pref_bug_report_summary">يشارك الإصدارات وحالة نظام Ubuntu وسجل التطبيق مع تطبيق تختاره</string>
     <string name="bug_report_chooser">إرسال تقرير الخطأ عبر</string>
