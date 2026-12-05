@@ -228,12 +228,20 @@ static void go_build_image(unsigned char *img, const struct gosys_hdr *strings, 
 }
 
 // A short fingerprint of the added code, so that a program patched by an older Cortex is looked at
-// again (the marker of a prepared program has it)
+// again (the marker of a prepared program has it). The strings a patch is built with name this
+// install's exec runner, a path under /data/app that changes with every install of the app, so
+// the runner is mixed in too: a program patched by an earlier install is then prepared again and
+// its strings name the install that is running now, instead of a path that no longer exists.
 static uint32_t go_blob_fingerprint(void) {
     static uint32_t fp;
     if (fp == 0) {
         uint32_t h = 2166136261u;
         for (size_t i = 0; i < GOSYS_BLOB_SIZE; i++) h = (h ^ gosys_blob[i]) * 16777619u;
+        const char *exec_runner = g_exec_runner[0] != '\0' ? g_exec_runner : getenv("CORTEX_EXEC_RUNNER");
+        if (exec_runner && exec_runner[0] == '/') {
+            for (const unsigned char *p = (const unsigned char *)exec_runner; *p; p++)
+                h = (h ^ *p) * 16777619u;
+        }
         fp = h ? h : 1;
     }
     return fp;
@@ -456,16 +464,20 @@ static int64_t go_make_room(int wfd, int fd, const struct go_ph *ph, int n, cons
 // Adds the code to the program, or brings it up to date. Returns 1 when it changed the file, 0 when
 // there was nothing to do (not a Go program of a kind the code can serve, or already done), -1 when
 // the file could not be changed (it is started as it is).
+// Returns 1 when the program is in the state it should start in (patched and verified, nothing
+// to patch, or unpatched because Go support is off), 0 when it still needs a patch it could not
+// get this time, and -1 when the file could not be handled. Only a 1 earns the marker that makes
+// later starts skip the program: a 0 is looked at again at its next start.
 static int prepare_go_program(int fd, const char *path, const struct stat *st) {
     struct go_ph ph[GO_MAX_PH];
     uint16_t etype = 0, machine = 0;
     int n = go_read_phdrs(fd, ph, &etype, &machine);
     if (n < 0) return -1;
-    if (machine != EM_AARCH64 || (etype != GO_ET_EXEC && etype != GO_ET_DYN)) return 0;
+    if (machine != EM_AARCH64 || (etype != GO_ET_EXEC && etype != GO_ET_DYN)) return 1;
 
     int found = 0;
     int64_t site_off = go_find_syscall6(fd, ph, n, &found);
-    if (found != 1) return 0; // not a Go of 1.19 or newer (or its function is not there once)
+    if (found != 1) return 1; // not a Go of 1.19 or newer (or its function is not there once)
 
     // The loadable segments, by address
     int order[GO_MAX_PH], nl = 0;
@@ -502,7 +514,7 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
         free(have);
         return -1;
     }
-    int wfd = -1, made_writable = 0, changed = 0, rc = 0;
+    int wfd = -1, made_writable = 0, changed = 0, settled = 0, rc = 0;
     unsigned char word[4];
 
     // An earlier run's code: it ends the segment it is in, and says what it changed
@@ -529,6 +541,7 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
                 changed = rc == 0;
             }
         }
+        settled = cave_seg < 0 || rc == 0; // unpatched, as the setting asks
         goto done;
     }
 
@@ -548,7 +561,10 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
         }
         unsigned char cur[4];
         site_ok = same && pread(fd, cur, 4, (off_t)site_off) == 4 && rd32(cur) == to_thunk;
-        if (same && site_ok) goto done;
+        if (same && site_ok) {
+            settled = 1; // the patch is there and is what would be put there now
+            goto done;
+        }
 
         wfd = go_open_for_write(fd, st, path, &made_writable);
         if (wfd < 0) {
@@ -652,7 +668,7 @@ done:
     }
     if (made_writable) fchmod(fd, st->st_mode & 07777);
     if (rc != 0) return -1;
-    return changed ? 1 : 0;
+    return (changed || settled) ? 1 : 0;
 }
 
 #endif /* CORTEX_HAVE_GOSYS */

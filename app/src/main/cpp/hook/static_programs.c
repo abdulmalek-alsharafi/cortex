@@ -316,7 +316,10 @@ static int prepare_static_program_ex(const char *path, int go_only) {
 #ifdef CORTEX_HAVE_GOSYS
         if (n >= 0 && machine == EM_AARCH64 && is_go) go_rc = prepare_go_program(fd, path, &st);
 #endif
-        if (n >= 0 && go_rc >= 0) {
+        // A Go program is only marked handled when it is in the state it should start in: one
+        // that still needs a patch it could not get (go_rc 0) is looked at again at its next
+        // start, not remembered as done.
+        if (n >= 0 && (go_rc > 0 || !(machine == EM_AARCH64 && is_go))) {
             struct stat after;
             if (fstat(fd, &after) == 0) static_marker(&after, marker, sizeof(marker));
             fsetxattr(fd, CORTEX_STATIC_XATTR, marker, strlen(marker), 0);

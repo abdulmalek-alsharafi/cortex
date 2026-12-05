@@ -4,6 +4,28 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.6 (2026-12-05)
+
+### Fixed
+
+- **A Go program prepared by an earlier install of the app stopped starting other programs
+  after an update**: the code added to a Go program names the app's own program runner, whose
+  path under /data/app changes with every install of the app, and nothing made the program be
+  prepared again, so it kept naming the path of the install before it, and its `fork/exec`
+  failed with "no such file or directory". The record of a prepared program now covers that
+  path, so the first start after an install prepares the program again with the names of the
+  install that is running.
+- **A Go program that could not be prepared was remembered as prepared**: when no place for
+  the added code could be found or made, the program was marked as handled anyway and never
+  looked at again. A downloaded plug-in tool was left like that: unprepared, it read the
+  Android system's resolver file, which does not exist, so its name lookups went to a loopback
+  server that answers nothing. A program is now only marked when it is in the state it should
+  start in; one that still needs a patch is looked at again at its next start.
+- **Name lookups failed on slow networks for names that were not already cached**: when the C
+  library's own resolver cannot answer, Cortex looks the name up itself, but it waited only
+  600ms for a server to answer; a cold query on a slow mobile network can take longer than
+  that, so every server was given up on in turn. The wait is now 2.5 seconds per server.
+
 ## 1.29.5 (2026-12-05)
 
 ### Fixed

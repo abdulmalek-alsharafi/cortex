@@ -612,8 +612,9 @@ static int dns_lookup(const char *name, int qtype, unsigned char *out, int *serv
         if (sock < 0) continue;
 
         struct timeval tv;
-        tv.tv_sec = 0;
-        tv.tv_usec = 600000; // 600ms fast failover
+        tv.tv_sec = 2;
+        tv.tv_usec = 500000; // 2.5s per server: a cold query on a slow mobile network can take
+                             // most of a second to answer, and 600ms gave up on every server
         setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 
         // A connected socket only receives datagrams from that server.
