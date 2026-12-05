@@ -77,8 +77,6 @@
     <string name="pref_language_title">Језик апликације</string>
     <string name="pref_language_system">Подразумевано за систем</string>
     <string name="pref_cat_support">Заједница и подршка</string>
-    <string name="pref_telegram_title">Подршка на Telegram-у</string>
-    <string name="pref_telegram_summary">Пишите програмеру на Telegram-у: @ratzgn</string>
     <string name="pref_bug_report_title">Пошаљи извештај о грешци</string>
     <string name="pref_bug_report_summary">Дели верзије, стање система Ubuntu и дневник апликације са апликацијом коју изаберете</string>
     <string name="bug_report_chooser">Пошаљи извештај о грешци преко</string>

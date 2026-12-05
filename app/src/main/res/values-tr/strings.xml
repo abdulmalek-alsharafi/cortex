@@ -77,8 +77,6 @@
     <string name="pref_language_title">Uygulama dili</string>
     <string name="pref_language_system">Sistem varsayılanı</string>
     <string name="pref_cat_support">Topluluk ve destek</string>
-    <string name="pref_telegram_title">Telegram desteği</string>
-    <string name="pref_telegram_summary">Geliştiriciye Telegram’dan yazın: @ratzgn</string>
     <string name="pref_bug_report_title">Hata raporu gönder</string>
     <string name="pref_bug_report_summary">Sürümleri, Ubuntu sisteminin durumunu ve uygulamanın günlüğünü seçtiğiniz bir uygulamayla paylaşır</string>
     <string name="bug_report_chooser">Hata raporunu şununla gönder</string>

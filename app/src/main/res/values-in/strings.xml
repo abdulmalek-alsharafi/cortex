@@ -77,8 +77,6 @@
     <string name="pref_language_title">Bahasa aplikasi</string>
     <string name="pref_language_system">Default sistem</string>
     <string name="pref_cat_support">Komunitas &amp; Dukungan</string>
-    <string name="pref_telegram_title">Dukungan Telegram</string>
-    <string name="pref_telegram_summary">Kirim pesan ke pengembang di Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Kirim laporan bug</string>
     <string name="pref_bug_report_summary">Membagikan versi, status sistem Ubuntu, dan log aplikasi ke aplikasi yang Anda pilih</string>
     <string name="bug_report_chooser">Kirim laporan bug dengan</string>

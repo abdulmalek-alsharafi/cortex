@@ -77,8 +77,6 @@
     <string name="pref_language_title">Қолданба тілі</string>
     <string name="pref_language_system">Жүйенің әдепкісі</string>
     <string name="pref_cat_support">Қауымдастық және қолдау</string>
-    <string name="pref_telegram_title">Telegram қолдауы</string>
-    <string name="pref_telegram_summary">Әзірлеушіге Telegram арқылы жазыңыз: @ratzgn</string>
     <string name="pref_bug_report_title">Қате туралы есеп жіберу</string>
     <string name="pref_bug_report_summary">Нұсқаларды, Ubuntu жүйесінің күйін және қолданба журналын өзіңіз таңдаған қолданбамен бөліседі</string>
     <string name="bug_report_chooser">Қате туралы есепті жіберу:</string>

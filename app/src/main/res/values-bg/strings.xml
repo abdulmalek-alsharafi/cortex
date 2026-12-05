@@ -77,8 +77,6 @@
     <string name="pref_language_title">Език на приложението</string>
     <string name="pref_language_system">Системен по подразбиране</string>
     <string name="pref_cat_support">Общност и поддръжка</string>
-    <string name="pref_telegram_title">Поддръжка в Telegram</string>
-    <string name="pref_telegram_summary">Пишете на разработчика в Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Изпращане на доклад за грешка</string>
     <string name="pref_bug_report_summary">Споделя версиите, състоянието на системата Ubuntu и дневника на приложението с избрано от вас приложение</string>
     <string name="bug_report_chooser">Изпращане на доклада чрез</string>

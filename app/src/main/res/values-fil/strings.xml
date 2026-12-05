@@ -77,8 +77,6 @@
     <string name="pref_language_title">Wika ng app</string>
     <string name="pref_language_system">Default ng system</string>
     <string name="pref_cat_support">Komunidad at Suporta</string>
-    <string name="pref_telegram_title">Suporta sa Telegram</string>
-    <string name="pref_telegram_summary">Mag-message sa developer sa Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Magpadala ng bug report</string>
     <string name="pref_bug_report_summary">Ibinabahagi ang mga bersyon, ang estado ng Ubuntu system at ang log ng app sa app na pipiliin mo</string>
     <string name="bug_report_chooser">Ipadala ang bug report gamit ang</string>

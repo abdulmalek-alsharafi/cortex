@@ -77,8 +77,6 @@
     <string name="pref_language_title">Jazyk aplikácie</string>
     <string name="pref_language_system">Predvolené podľa systému</string>
     <string name="pref_cat_support">Komunita a podpora</string>
-    <string name="pref_telegram_title">Podpora na Telegrame</string>
-    <string name="pref_telegram_summary">Napíšte vývojárovi na Telegrame: @ratzgn</string>
     <string name="pref_bug_report_title">Odoslať hlásenie o chybe</string>
     <string name="pref_bug_report_summary">Zdieľa verzie, stav systému Ubuntu a denník aplikácie s aplikáciou, ktorú vyberiete</string>
     <string name="bug_report_chooser">Odoslať hlásenie o chybe pomocou</string>

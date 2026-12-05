@@ -77,8 +77,6 @@
     <string name="pref_language_title">एपको भाषा</string>
     <string name="pref_language_system">प्रणाली पूर्वनिर्धारित</string>
     <string name="pref_cat_support">समुदाय र सहयोग</string>
-    <string name="pref_telegram_title">Telegram सहयोग</string>
-    <string name="pref_telegram_summary">Telegram मा विकासकर्तालाई सन्देश पठाउनुहोस्: @ratzgn</string>
     <string name="pref_bug_report_title">बग रिपोर्ट पठाउनुहोस्</string>
     <string name="pref_bug_report_summary">संस्करणहरू, Ubuntu प्रणालीको अवस्था र एपको लग तपाईंले रोजेको एपसँग सेयर गर्छ</string>
     <string name="bug_report_chooser">बग रिपोर्ट यसबाट पठाउनुहोस्</string>

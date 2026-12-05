@@ -77,8 +77,6 @@
     <string name="pref_language_title">ઍપની ભાષા</string>
     <string name="pref_language_system">સિસ્ટમ ડિફૉલ્ટ</string>
     <string name="pref_cat_support">સમુદાય અને સપોર્ટ</string>
-    <string name="pref_telegram_title">Telegram સપોર્ટ</string>
-    <string name="pref_telegram_summary">Telegram પર ડેવલપરને સંદેશ મોકલો: @ratzgn</string>
     <string name="pref_bug_report_title">બગ રિપોર્ટ મોકલો</string>
     <string name="pref_bug_report_summary">વર્ઝન, Ubuntu સિસ્ટમની સ્થિતિ અને ઍપનો લૉગ તમે પસંદ કરેલી ઍપ સાથે શેર કરે છે</string>
     <string name="bug_report_chooser">બગ રિપોર્ટ આના વડે મોકલો</string>

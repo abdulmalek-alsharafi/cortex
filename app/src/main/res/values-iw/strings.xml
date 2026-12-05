@@ -77,8 +77,6 @@
     <string name="pref_language_title">שפת האפליקציה</string>
     <string name="pref_language_system">ברירת המחדל של המערכת</string>
     <string name="pref_cat_support">קהילה ותמיכה</string>
-    <string name="pref_telegram_title">תמיכה ב-Telegram</string>
-    <string name="pref_telegram_summary">שלח הודעה למפתח ב-Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">שליחת דוח באגים</string>
     <string name="pref_bug_report_summary">משתף את הגרסאות, מצב מערכת Ubuntu ויומן האפליקציה עם אפליקציה שתבחרו</string>
     <string name="bug_report_chooser">שליחת דוח הבאגים באמצעות</string>

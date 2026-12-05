@@ -77,8 +77,6 @@
     <string name="pref_language_title">Ngôn ngữ ứng dụng</string>
     <string name="pref_language_system">Mặc định của hệ thống</string>
     <string name="pref_cat_support">Cộng đồng &amp; Hỗ trợ</string>
-    <string name="pref_telegram_title">Hỗ trợ qua Telegram</string>
-    <string name="pref_telegram_summary">Nhắn tin cho nhà phát triển trên Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Gửi báo cáo lỗi</string>
     <string name="pref_bug_report_summary">Chia sẻ các phiên bản, trạng thái hệ thống Ubuntu và nhật ký của ứng dụng với ứng dụng bạn chọn</string>
     <string name="bug_report_chooser">Gửi báo cáo lỗi bằng</string>

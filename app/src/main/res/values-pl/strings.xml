@@ -77,8 +77,6 @@
     <string name="pref_language_title">Język aplikacji</string>
     <string name="pref_language_system">Domyślny systemowy</string>
     <string name="pref_cat_support">Społeczność i pomoc</string>
-    <string name="pref_telegram_title">Pomoc na Telegramie</string>
-    <string name="pref_telegram_summary">Napisz do dewelopera na Telegramie: @ratzgn</string>
     <string name="pref_bug_report_title">Wyślij raport o błędzie</string>
     <string name="pref_bug_report_summary">Udostępnia wersje, stan systemu Ubuntu i dziennik aplikacji wybranej przez Ciebie aplikacji</string>
     <string name="bug_report_chooser">Wyślij raport o błędzie przez</string>

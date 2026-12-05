@@ -77,8 +77,6 @@
     <string name="pref_language_title">Appspråk</string>
     <string name="pref_language_system">Systemstandard</string>
     <string name="pref_cat_support">Fellesskap og støtte</string>
-    <string name="pref_telegram_title">Støtte på Telegram</string>
-    <string name="pref_telegram_summary">Skriv til utvikleren på Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Send en feilrapport</string>
     <string name="pref_bug_report_summary">Deler versjonene, tilstanden til Ubuntu-systemet og appens logg med en app du velger</string>
     <string name="bug_report_chooser">Send feilrapporten med</string>

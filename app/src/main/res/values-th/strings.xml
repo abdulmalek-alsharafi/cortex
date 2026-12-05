@@ -77,8 +77,6 @@
     <string name="pref_language_title">ภาษาของแอป</string>
     <string name="pref_language_system">ค่าเริ่มต้นของระบบ</string>
     <string name="pref_cat_support">ชุมชนและการสนับสนุน</string>
-    <string name="pref_telegram_title">การสนับสนุนทาง Telegram</string>
-    <string name="pref_telegram_summary">ส่งข้อความถึงนักพัฒนาบน Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">ส่งรายงานข้อบกพร่อง</string>
     <string name="pref_bug_report_summary">แชร์เวอร์ชัน สถานะของระบบ Ubuntu และบันทึกของแอปกับแอปที่คุณเลือก</string>
     <string name="bug_report_chooser">ส่งรายงานข้อบกพร่องด้วย</string>

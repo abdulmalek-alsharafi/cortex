@@ -77,8 +77,6 @@
     <string name="pref_language_title">Lugha ya programu</string>
     <string name="pref_language_system">Chaguo-msingi la mfumo</string>
     <string name="pref_cat_support">Jumuiya na Usaidizi</string>
-    <string name="pref_telegram_title">Usaidizi wa Telegram</string>
-    <string name="pref_telegram_summary">Mtumie msanidi ujumbe kwenye Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Tuma ripoti ya hitilafu</string>
     <string name="pref_bug_report_summary">Inashiriki matoleo, hali ya mfumo wa Ubuntu na kumbukumbu za programu na programu unayochagua</string>
     <string name="bug_report_chooser">Tuma ripoti ya hitilafu kwa</string>

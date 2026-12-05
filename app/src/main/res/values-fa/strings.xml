@@ -77,8 +77,6 @@
     <string name="pref_language_title">زبان برنامه</string>
     <string name="pref_language_system">پیش‌فرض سیستم</string>
     <string name="pref_cat_support">جامعه و پشتیبانی</string>
-    <string name="pref_telegram_title">پشتیبانی تلگرام</string>
-    <string name="pref_telegram_summary">در تلگرام به توسعه‌دهنده پیام دهید: @ratzgn</string>
     <string name="pref_bug_report_title">ارسال گزارش خطا</string>
     <string name="pref_bug_report_summary">نسخه‌ها، وضعیت سیستم Ubuntu و گزارش برنامه را با برنامه‌ای که انتخاب می‌کنید به اشتراک می‌گذارد</string>
     <string name="bug_report_chooser">ارسال گزارش خطا با</string>

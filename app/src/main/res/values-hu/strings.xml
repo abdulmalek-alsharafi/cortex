@@ -77,8 +77,6 @@
     <string name="pref_language_title">Az alkalmazás nyelve</string>
     <string name="pref_language_system">Rendszer alapértelmezése</string>
     <string name="pref_cat_support">Közösség és támogatás</string>
-    <string name="pref_telegram_title">Telegram-támogatás</string>
-    <string name="pref_telegram_summary">Írj a fejlesztőnek Telegramon: @ratzgn</string>
     <string name="pref_bug_report_title">Hibajelentés küldése</string>
     <string name="pref_bug_report_summary">Megosztja a verziókat, az Ubuntu rendszer állapotát és az alkalmazás naplóját a választott alkalmazással</string>
     <string name="bug_report_chooser">Hibajelentés küldése ezzel:</string>

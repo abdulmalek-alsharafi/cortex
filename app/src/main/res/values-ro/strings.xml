@@ -77,8 +77,6 @@
     <string name="pref_language_title">Limba aplicației</string>
     <string name="pref_language_system">Implicit de sistem</string>
     <string name="pref_cat_support">Comunitate și asistență</string>
-    <string name="pref_telegram_title">Asistență pe Telegram</string>
-    <string name="pref_telegram_summary">Scrie dezvoltatorului pe Telegram: @ratzgn</string>
     <string name="pref_bug_report_title">Trimite un raport de eroare</string>
     <string name="pref_bug_report_summary">Partajează versiunile, starea sistemului Ubuntu și jurnalul aplicației cu o aplicație aleasă de tine</string>
     <string name="bug_report_chooser">Trimite raportul de eroare cu</string>

@@ -77,8 +77,6 @@
     <string name="pref_language_title">Tətbiq dili</string>
     <string name="pref_language_system">Sistem standartı</string>
     <string name="pref_cat_support">İcma və dəstək</string>
-    <string name="pref_telegram_title">Telegram dəstəyi</string>
-    <string name="pref_telegram_summary">Tərtibatçıya Telegram-da yazın: @ratzgn</string>
     <string name="pref_bug_report_title">Xəta hesabatı göndər</string>
     <string name="pref_bug_report_summary">Versiyaları, Ubuntu sisteminin vəziyyətini və tətbiqin jurnalını seçdiyiniz tətbiqlə paylaşır</string>
     <string name="bug_report_chooser">Xəta hesabatını göndər:</string>
