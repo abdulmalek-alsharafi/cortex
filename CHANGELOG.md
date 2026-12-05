@@ -4,6 +4,17 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.7 (2026-12-05)
+
+### Fixed
+
+- **A program that room was made for could not be prepared a second time**: when the code
+  added to a packed Go program had to be taken out again (the first start after an install
+  does that, to put it back with the new install's names), the room made for it stayed in the
+  file, but the search for a place only accepted padding a linker had left, so the program
+  was left unprepared and its `fork/exec` failed again. The search now also accepts room an
+  earlier run made before new room is made.
+
 ## 1.29.6 (2026-12-05)
 
 ### Fixed

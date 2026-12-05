@@ -596,6 +596,12 @@ static int prepare_go_program(int fd, const char *path, const struct stat *st) {
     uint64_t cave_v = 0, cave_off = 0;
     int text = go_find_cave(fd, ph, order, nl, file_size, 0, &cave_v, &cave_off);
     if (text < 0) {
+        // Room an earlier run made and an undo left behind is not padding a linker left, and the
+        // strict rule above refuses it (the next segment's address is not 16K-aligned), so look
+        // once more with the relaxed end-of-segment rule before making new room.
+        text = go_find_cave(fd, ph, order, nl, file_size, 1, &cave_v, &cave_off);
+    }
+    if (text < 0) {
         // No padding anywhere: a program an external linker packed. Room is made for the code
         // first, and the search runs again with the relaxed end-of-segment rule.
         wfd = go_open_for_write(fd, st, path, &made_writable);
