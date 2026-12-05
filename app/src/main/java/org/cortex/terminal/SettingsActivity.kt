@@ -139,19 +139,6 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<ListPreference>("terminal_font_size")?.summaryProvider =
                 Preference.SummaryProvider<ListPreference> { pref -> pref.entry ?: pref.value?.let { "$it sp" } }
 
-            findPreference<Preference>("telegram_contact_pref")?.setOnPreferenceClickListener {
-                try {
-                    val intent = android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://t.me/ratzgn")
-                    ).apply {
-                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    startActivity(intent)
-                } catch (e: Exception) {}
-                true
-            }
-
             // The SSH server, started in a new session where its output (the first time: the
             // installation of openssh-server) and how to connect can be read
             findPreference<Preference>("ssh_server")?.setOnPreferenceClickListener {
