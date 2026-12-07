@@ -4,9 +4,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
+import android.view.MenuItem
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -18,6 +23,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.view.WindowCompat
 import androidx.preference.PreferenceManager
 import org.cortex.terminal.emulator.TerminalColor
 import org.cortex.terminal.view.Chrome
@@ -50,7 +57,7 @@ class VaultActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(p.bar)
+            setBackgroundColor(p.bg)
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -87,8 +94,36 @@ class VaultActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
 
+        // The top of the screen in the app's colours, painted the way SettingsActivity
+        // paints its own: the static theme of the manifest is a dark one, so without this
+        // the action bar stayed black whatever scheme was chosen, while the settings
+        // screen's bar follows the scheme. Bar, title, back arrow and system bars all
+        // take the palette here.
+        window.setBackgroundDrawable(ColorDrawable(p.bg))
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.setBackgroundDrawable(ColorDrawable(p.bar))
+        supportActionBar?.title = SpannableString(getString(R.string.vault_title)).apply {
+            setSpan(ForegroundColorSpan(p.text), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        AppCompatResources.getDrawable(this, R.drawable.ic_arrow_back)?.let {
+            supportActionBar?.setHomeAsUpIndicator(it.mutate().apply { setTint(p.text) })
+        }
+        window.statusBarColor = p.bar
+        window.navigationBarColor = p.bar
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !p.dark
+        controller.isAppearanceLightNavigationBars = !p.dark
+
         entries = VaultStore.load(this)
         render()
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == android.R.id.home) {
+            finish()
+            return true
+        }
+        return super.onOptionsItemSelected(item)
     }
 
     private fun render() {

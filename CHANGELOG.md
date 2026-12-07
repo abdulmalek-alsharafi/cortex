@@ -4,6 +4,17 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.13 (2026-12-07)
+
+### Fixed
+
+- **The Keys & Passwords screen's top bar ignored the chosen colour scheme.** Its content
+  was drawn in the scheme's palette in 1.29.12, but the action bar came from the manifest's
+  static (dark) theme and stayed black on every scheme, where the Cortex Settings screen's
+  bar follows the scheme. The vault now paints its top the way SettingsActivity paints its
+  own: action bar, title, back arrow, status and navigation bars all take the palette, and
+  the back arrow returns to the settings.
+
 ## 1.29.12 (2026-12-07)
 
 ### Fixed
