@@ -543,6 +543,17 @@ static int is_proc_status_path(const char *pathname) {
 // in place of the app's (what "ps", "top" and "pgrep" read a process's user from): a copy in memory,
 // or fd itself when there is nothing to change.
 static int proc_status_presented(const char *pathname, int fd, int flags) {
+    // The presented copy below is NOT served, on purpose: Chromium and the Electron apps
+    // (Antigravity) die at startup (crashpad, SIGTRAP) whenever /proc/PID/status — their own,
+    // another process's, or a thread's — reaches them on any descriptor other than the one the
+    // kernel opened for it. Verified on device with the copy served from a memfd and from an
+    // unlinked regular file, with the content rewritten and byte-for-byte verbatim alike; the
+    // ids lookup and the read of the original above it are harmless (returning the original
+    // descriptor after doing all of that work starts both apps cleanly). The ids presentation
+    // itself stays in force where it is safe: /proc/PID/stat is presented by the synthetic-file
+    // machinery, which is what ps, top and pgrep read. So the genuine descriptor is returned
+    // and a status file shows the app's own ids, as it did before the presentation was added.
+    return fd;
     if (fd < 0 || (flags & O_ACCMODE) != O_RDONLY || !is_proc_status_path(pathname)) return fd;
     cortex_ids_t ids;
     if (proc_presented_ids(proc_path_pid(pathname, NULL), &ids) != 1) return fd;

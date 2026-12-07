@@ -4,6 +4,22 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.14 (2026-12-07)
+
+### Fixed
+
+- **Chromium and the Electron apps (Antigravity) died at startup again (SIGTRAP in
+  crashpad).** The 1.29.9 ids fix was necessary but not sufficient: with correct ids, the
+  /proc/PID/status presentation still replaced the descriptor the kernel opened with a
+  copy (memfd), and both apps die whenever a status file — their own, another process's,
+  or a thread's — arrives on any substitute descriptor. Verified on device: the copy is
+  fatal served from a memfd and from an unlinked regular file, with the content rewritten
+  and byte-for-byte verbatim alike, while returning the genuine descriptor after doing
+  all the same lookup and reading work starts both apps cleanly. The status presentation
+  is therefore disabled (the genuine descriptor is returned, with the reason recorded in
+  the code); the ids presentation stays in force in /proc/PID/stat, which is what ps,
+  top and pgrep read. This release also contains the 1.29.13 vault fix below.
+
 ## 1.29.13 (2026-12-07)
 
 ### Fixed
