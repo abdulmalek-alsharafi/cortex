@@ -31,6 +31,13 @@
             app:title="@string/pref_ssh_title" />
     </PreferenceCategory>
 
+    <PreferenceCategory app:title="@string/pref_cat_vault">
+        <Preference
+            app:key="vault_open"
+            app:summary="@string/pref_vault_open_summary"
+            app:title="@string/pref_vault_open_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory app:title="@string/pref_cat_desktop">
         <Preference
             app:key="desktop_open"

@@ -147,6 +147,12 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
+            // The vault: every user password, service credential and key of the environment
+            findPreference<Preference>("vault_open")?.setOnPreferenceClickListener {
+                startActivity(android.content.Intent(activity, org.cortex.terminal.VaultActivity::class.java))
+                true
+            }
+
             // The desktop (X11): opened, installed directly (XFCE + Firefox in a new session) or removed
             findPreference<Preference>("desktop_open")?.setOnPreferenceClickListener {
                 val activity = requireActivity()

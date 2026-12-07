@@ -74,6 +74,12 @@
             android:theme="@style/Theme.Cortex.Settings"
             android:label="@string/settings_title" />
 
+        <activity
+            android:name=".VaultActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Cortex.Settings"
+            android:label="@string/vault_title" />
+
         <service
             android:name=".service.CortexService"
             android:enabled="true"

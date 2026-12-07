@@ -18,7 +18,11 @@ import java.util.zip.Inflater
  * compression: the socket is in the same phone) and CopyRect, the cursor's shape as its own pseudo
  * rectangle, and the clipboard as UTF-8 through TigerVNC's extended clipboard. The screen follows
  * the size the view asks for, through ExtendedDesktopSize and SetDesktopSize (the server is
- * started with -AcceptSetDesktopSize, and it sends the framebuffer once the size is settled).
+ * started with -AcceptSetDesktopSize). One TigerVNC rule shapes the update requests below: once
+ * ExtendedDesktopSize is negotiated, the server answers a non-incremental request with the layout
+ * rectangle alone and no pixels — the pixels are what an incremental request brings, and after a
+ * resize the whole new framebuffer counts as changed, so an incremental request brings it whole
+ * (checked against the real server, 2026-12-07).
  *
  * Plain Kotlin on streams, so that it is tested on a computer against a real Xvnc.
  */
@@ -77,8 +81,6 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
 
     private var screenId = 0L
     private var screenFlags = 0L
-    private var fullUpdateNext = false
-    private var awaitingPixels = false
     private var rowBuffer = ByteArray(0)
 
     /** Version, security ("None"), the server's description, then our pixel format and encodings. */
@@ -133,10 +135,10 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
             write(ByteArray(3))
             // ExtendedDesktopSize IS offered: without it the server never reports that it can
             // change size, so the screen kept its start size forever (a rotated phone showed a
-            // cropped, scaled strip). The server withholds the framebuffer only until the size
-            // is settled with SetDesktopSize — which requestSize() sends (a size asked for too
-            // early is replayed by readExtendedDesktopSize) — and then the pixels flow; checked
-            // against the real server with an on-device protocol probe (2026-12-07).
+            // cropped, scaled strip). With it offered, the first update carries the layout
+            // rectangle and the pixels follow the incremental requests (see the class doc);
+            // requestSize() sends SetDesktopSize, and a size asked for too early is replayed
+            // by readExtendedDesktopSize.
             val encodings = intArrayOf(
                 ENCODING_COPY_RECT, ENCODING_RAW, PSEUDO_DESKTOP_SIZE,
                 PSEUDO_CURSOR, PSEUDO_LAST_RECT, PSEUDO_EXTENDED_DESKTOP_SIZE, PSEUDO_EXTENDED_CLIPBOARD
@@ -232,14 +234,8 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
             val w = ins.readUnsignedShort()
             val h = ins.readUnsignedShort()
             when (val encoding = ins.readInt()) {
-                ENCODING_RAW -> {
-                    readRaw(x, y, w, h)
-                    awaitingPixels = false
-                }
-                ENCODING_COPY_RECT -> {
-                    readCopyRect(x, y, w, h)
-                    awaitingPixels = false
-                }
+                ENCODING_RAW -> readRaw(x, y, w, h)
+                ENCODING_COPY_RECT -> readCopyRect(x, y, w, h)
                 PSEUDO_CURSOR -> readCursor(x, y, w, h)
                 PSEUDO_DESKTOP_SIZE -> resize(w, h)
                 PSEUDO_EXTENDED_DESKTOP_SIZE -> readExtendedDesktopSize(x, y, w, h)
@@ -248,12 +244,12 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
             }
         }
         listener.onUpdateEnd()
-        // Keep requesting non-incremental full frames until pixel rectangles actually arrive
-        // for the current size; pseudo-only updates (ExtendedDesktopSize / Cursor) must not
-        // consume the full-frame request and leave a resized framebuffer black.
-        val full = fullUpdateNext || awaitingPixels
-        fullUpdateNext = false
-        send { writeUpdateRequest(!full) }
+        // Always incremental after the handshake's one full request: with ExtendedDesktopSize
+        // negotiated, TigerVNC answers a non-incremental request with the layout rectangle
+        // alone, so asking that way again while no pixels have arrived yet loops on layout
+        // rectangles forever and the screen stays black. An incremental request is also what
+        // brings the whole framebuffer after a resize (the server counts all of it as changed).
+        send { writeUpdateRequest(true) }
     }
 
     private fun readRaw(x: Int, y: Int, w: Int, h: Int) {
@@ -343,8 +339,6 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
             height = h
             pixels = IntArray(w * h)
         }
-        fullUpdateNext = true
-        awaitingPixels = true
         listener.onResize(w, h)
     }
 

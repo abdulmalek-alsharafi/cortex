@@ -135,7 +135,7 @@ class RfbClientTest {
         assertEquals("update 1 1 2 1", p.recorder.next())
         assertEquals("update 2 2 2 1", p.recorder.next())
         assertEquals("end", p.recorder.next())
-        readUpdateRequest(p, incremental = false) // the first after a resize is a full one
+        readUpdateRequest(p, incremental = true) // after the handshake, requests are incremental
         synchronized(p.client.lock) {
             val px = p.client.pixels
             assertEquals(0xff0000ff.toInt(), px[1 * 4 + 1])
@@ -181,7 +181,7 @@ class RfbClientTest {
         p.toClient.flush()
         assertEquals("resize 8 6", p.recorder.next())
         assertEquals("end", p.recorder.next())
-        readUpdateRequest(p, incremental = false)
+        readUpdateRequest(p, incremental = true)
         assertTrue(p.client.supportsResize)
         assertTrue(p.client.requestSize(10, 12))
         assertEquals(RfbClient.MSG_SET_DESKTOP_SIZE, p.fromClient.readUnsignedByte())
@@ -194,12 +194,18 @@ class RfbClientTest {
     }
 
     @Test
-    fun pseudoOnlyUpdateAfterResizeStillRequestsFullFramebuffer() {
+    fun pseudoOnlyUpdatesStillRequestIncrementally() {
+        // The real TigerVNC answers a non-incremental request from a client that negotiated
+        // ExtendedDesktopSize with the layout rectangle alone and no pixels, so asking that
+        // way while waiting for pixels loops forever on a black screen (checked against the
+        // real server, 2026-12-07). Every request after the handshake's is incremental;
+        // after a resize the server counts the whole framebuffer as changed and sends it
+        // whole in answer to an incremental request.
         val p = connect()
         readSetup(p)
         p.recorder.next()
         startReader(p.client)
-        // Server resizes to 8x6 (no pixels yet) -> client must ask for a full frame
+        // Server resizes to 8x6 (no pixels yet) -> the client asks incrementally
         p.toClient.writeByte(RfbClient.MSG_FRAMEBUFFER_UPDATE)
         p.toClient.writeByte(0)
         p.toClient.writeShort(1)
@@ -212,10 +218,9 @@ class RfbClientTest {
         p.toClient.flush()
         assertEquals("resize 8 6", p.recorder.next())
         assertEquals("end", p.recorder.next())
-        readUpdateRequest(p, incremental = false)
+        readUpdateRequest(p, incremental = true)
 
-        // Server answers with another pseudo-only ExtendedDesktopSize at the same 8x6 size:
-        // client still has zero pixels for 8x6, so it must keep asking for a non-incremental frame.
+        // Another pseudo-only update at the same size: still incremental, never a full request
         p.toClient.writeByte(RfbClient.MSG_FRAMEBUFFER_UPDATE)
         p.toClient.writeByte(0)
         p.toClient.writeShort(1)
@@ -227,9 +232,9 @@ class RfbClientTest {
         p.toClient.writeInt(0)
         p.toClient.flush()
         assertEquals("end", p.recorder.next())
-        readUpdateRequest(p, incremental = false)
+        readUpdateRequest(p, incremental = true)
 
-        // Once actual raw pixels arrive, subsequent requests switch to incremental
+        // Raw pixels arrive; requests stay incremental
         p.toClient.writeByte(RfbClient.MSG_FRAMEBUFFER_UPDATE)
         p.toClient.writeByte(0)
         p.toClient.writeShort(1)

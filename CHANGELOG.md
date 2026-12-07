@@ -4,6 +4,32 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.11 (2026-12-07)
+
+### Fixed
+
+- **The desktop was black again in 1.29.10 — the real cause, found and fixed.** The 1.29.10
+  notes claimed the client flow had been verified against the real server; that verification
+  was flawed (the probe's own request policy differed from the client's) and is corrected
+  here. Once ExtendedDesktopSize is negotiated, TigerVNC answers a non-incremental update
+  request with the layout rectangle alone and no pixels — and 1.29.10's client kept asking
+  non-incrementally while it had no pixels yet, so it looped on layout rectangles forever
+  (the cursor still moved; nothing else ever arrived). The client now asks incrementally
+  after the handshake's one full request: that is what brings the pixels, and after a resize
+  the server counts the whole new framebuffer as changed, so an incremental request brings
+  it whole. Verified on a computer against the real Xvnc with the real client code: the
+  1.29.10 client receives zero pixels, this one receives the full frame at the start and
+  after rotating to landscape and back; the unit tests encode the corrected policy.
+
+### Added
+
+- **Settings → Keys & Passwords: a vault for the whole environment.** Every Linux user's
+  password, the services' credentials and the key files (SSH host keys, authorized keys,
+  the Tailscale state, the Antigravity OAuth token) in one place, kept in the app's private
+  storage. A user password saved in the vault is applied to the system too, so the vault is
+  where it lives from then on (the system itself keeps only a hash, so an existing password
+  is entered here once). Entries can be added for any other service or key.
+
 ## 1.29.10 (2026-12-07)
 
 ### Fixed
