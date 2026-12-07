@@ -130,7 +130,48 @@ expect users-runuser "nobody 65534:65534 root" bash -c 'u=$(sudo runuser -u nobo
 expect users-no-fakeroot "cortex yes root" bash -c 'cortex-api no-fakeroot bash -c "echo \$(id -un) \$([ \$(id -u) -ne 0 ] && echo yes) \$(sudo id -un)"'
 check users-chown bash -c 'f=$(mktemp) && sudo chown nobody:nogroup "$f" && [ "$(stat -c %U:%G "$f")" = nobody:nogroup ]; s=$?; rm -f "$f"; exit $s'
 check sha256sum bash -c 'echo hi | sha256sum | grep -q ^98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4'
+# glibc's character set converters (gconv modules, loaded by glibc itself: GCONV_PATH), also in a
+# program started with an empty environment
+check iconv bash -c '[ "$(printf "caf\xe9" | iconv -f ISO-8859-1 -t UTF-8)" = "café" ] && [ "$(printf "\xfd\xf0" | env -i /usr/bin/iconv -f CP1254 -t UTF-8)" = "ığ" ]'
+# bubblewrap answers that there are no namespaces in words GTK's image loader (glycin) knows: else it
+# took the sandbox for available, no icon loaded and XFCE's session ended (a black desktop)
+check bwrap-no-namespaces bash -c '! bwrap --unshare-all --die-with-parent /usr/bin/true 2>/tmp/bwrap.err && grep -q "No permissions to create a new namespace" /tmp/bwrap.err'
+# Files of /proc that Android keeps from apps, made by the hook where the kernel refuses them
+check proc-files bash -c 'read -r up _ < /proc/uptime && [ "${up%%.*}" -gt 0 ] && grep -q "^btime [0-9]" /proc/stat && [ "$(grep -c "^cpu[0-9]" /proc/stat)" -ge 1 ] && read -r l1 _ < /proc/loadavg && [ -n "$l1" ] && [ "$(cat /proc/sys/kernel/overflowuid)" = 65534 ] && { ! command -v uptime >/dev/null || uptime | grep -q "load average"; }'
+# The network interfaces and addresses (glibc's getifaddrs() asks in ways Android refuses apps)
+check network-interfaces bash -c 'hostname -I | grep -qE "[0-9a-f]" && { ! command -v python3 >/dev/null || python3 -c "import socket; assert socket.if_nameindex()"; }'
+# Cortex's /etc/hosts, /etc/services and /etc/protocols (glibc reads Android's /etc from inside itself;
+# the last two come with netbase, which the bootstrap does not have, as Ubuntu's base image does not)
+check etc-hosts-services bash -c 'echo "10.11.12.13 cortex-e2e.test" | sudo tee -a /etc/hosts >/dev/null || { echo "cannot write /etc/hosts"; exit 1; }; getent ahosts cortex-e2e.test | grep -q 10.11.12.13 || { echo "getent ahosts: $(getent ahosts cortex-e2e.test)"; r=1; }; getent hosts cortex-e2e.test | grep -q 10.11.12.13 || { echo "getent hosts: $(getent hosts cortex-e2e.test)"; r=1; }; sudo sed -i "/cortex-e2e.test/d" /etc/hosts; [ -z "$r" ] || exit 1; if [ -f /etc/services ]; then getent services https | grep -q 443/tcp || { echo "getent services https: $(getent services https)"; exit 1; }; fi; if [ -f /etc/protocols ]; then getent protocols tcp | grep -qw 6 || { echo "getent protocols tcp: $(getent protocols tcp)"; exit 1; }; fi; if [ -f /etc/services ] && command -v python3 >/dev/null; then python3 -c "import socket; assert socket.getservbyname(\"ssh\") == 22; assert socket.getaddrinfo(\"127.0.0.1\", \"ssh\")[0][4][1] == 22"; fi'
 check shared-storage bash -c 'echo hi > "$0/written-by-ubuntu.txt" && [ "$(cat "$0/written-by-ubuntu.txt")" = hi ]' "$OUT"
+# 1.29.4: a rootfs path too long for PATH_MAX is refused, never cut short to another file's name
+check long-path bash -c 'd=$(mktemp -d /tmp/cortex-longpath.XXXXXX) && p=$d; while [ $(( ${#CORTEX_ROOT} + ${#p} + 50 )) -lt 3900 ]; do p=$p/$(printf "%049d" 0); done; mkdir -p "$p" || exit 1; keep=$((4095 - ${#CORTEX_ROOT} - ${#p} - 1)); v=$(printf "%0${keep}d" 7); echo keep > "$p/$v" || exit 1; rm -f "$p/${v}EXTRA" 2>/dev/null; r=$(cat "$p/$v"); rm -rf "$d"; [ "$r" = keep ] || { echo "the file next to the long name: [$r]"; exit 1; }'
+# POSIX shared memory and named semaphores (Python's multiprocessing locks and pools)
+check posix-shm bash -c '! command -v python3 >/dev/null || python3 -c "
+import multiprocessing as m, multiprocessing.shared_memory as sm
+l = m.Lock(); l.acquire(); l.release()
+assert m.Pool(2).map(abs, [-1, -2]) == [1, 2]
+s = sm.SharedMemory(create=True, size=8); s.buf[0] = 7; t = sm.SharedMemory(name=s.name); assert t.buf[0] == 7; t.close(); s.close(); s.unlink()"'
+# Service names without /etc/services (no netbase): the common ones known, an unknown one an error
+check service-names bash -c '! command -v python3 >/dev/null || python3 -c "
+import socket
+assert socket.getaddrinfo(\"127.0.0.1\", \"ssh\", type=socket.SOCK_STREAM)[0][4][1] == 22
+try:
+    socket.getaddrinfo(\"127.0.0.1\", \"no-such-service-e2e\", type=socket.SOCK_STREAM); raise SystemExit(\"an unknown service gave a port\")
+except socket.gaierror: pass
+assert socket.getnameinfo((\"127.0.0.1\", 22), 0)[1] == \"ssh\", socket.getnameinfo((\"127.0.0.1\", 22), 0)"'
+# A user's processes are theirs in /proc (ps, pgrep -u, top)
+check proc-owner bash -c 'u=$(id -un); [ "$(stat -c %U /proc/$$)" = "$u" ] || { echo "stat /proc/$$: $(stat -c %U /proc/$$)"; exit 1; }; grep -q "^Uid:[[:space:]]*$(id -u)[[:space:]]" /proc/$$/status || { grep ^Uid: /proc/$$/status; exit 1; }; ! command -v pgrep >/dev/null || pgrep -u "$u" >/dev/null || { echo "pgrep -u $u finds nothing"; exit 1; }'
+# Made /proc files read again after a rewind (vmstat 1, top)
+check proc-reread bash -c '! command -v python3 >/dev/null || python3 -c "
+import os, time
+fd = os.open(\"/proc/uptime\", os.O_RDONLY); a = os.read(fd, 100); time.sleep(1.2); os.lseek(fd, 0, 0); b = os.read(fd, 100)
+assert a != b, (a, b)"'
+# locale-gen makes locales glibc finds (localedef --no-archive), and man pages are kept
+if [ -x /usr/sbin/locale-gen ] && [ -d /usr/share/i18n/locales ] && [ -f /usr/share/i18n/locales/tr_TR ]; then
+    check locale-gen bash -c 'sudo timeout 600 locale-gen tr_TR.UTF-8 >/tmp/locale-gen.log 2>&1 || { echo "locale-gen failed: $(tail -3 /tmp/locale-gen.log)"; exit 1; }; [ "$(LC_ALL=tr_TR.UTF-8 locale charmap 2>&1)" = UTF-8 ] || { echo "charmap: $(LC_ALL=tr_TR.UTF-8 locale charmap 2>&1); $(ls /usr/lib/locale)"; exit 1; }'
+fi
+check man-pages-kept grep -q '^path-include=/usr/share/man/' /etc/dpkg/dpkg.cfg.d/zz-cortex-man
 
 # skip NAME WHY: a check left out
 skip() {

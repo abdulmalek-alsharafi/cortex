@@ -4,6 +4,31 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.8 (2026-12-07)
+
+### Fixed
+
+- **The upstream fixes of Cortex 1.29.3 and 1.29.4 are included** (this fork was based on
+  upstream 1.29.2; everything this fork added since is kept):
+- **Installing python3 (and so the desktop) failed before Android 12** with "Bad system call":
+  where `close_range` is refused, a `posix_spawn()` child is given one close action for each
+  descriptor that is open instead.
+- **A long path could delete or overwrite another file**: a path that no longer fits once the
+  rootfs directory is put in front of it is now refused with "File name too long" (ENAMETOOLONG).
+- **Python's multiprocessing failed** (`Lock()`, `Queue()`, `Pool()`, `shared_memory`): POSIX
+  shared memory and named semaphores are now files of the rootfs's /dev/shm.
+- **Every service name was port 80** without /etc/services: the common services are now known
+  without the file, an unknown one answers with an error, and `getnameinfo()` gives a port's name.
+- **`ps`, `top` and `pgrep` showed every process as root's**: a process's /proc directory and
+  status file now give the user it runs as.
+- **`vmstat 1` and `top` repeated their first sample**: the /proc/stat and /proc/vmstat files
+  Cortex makes are made again when read from the start.
+- **`locale-gen` said "done", yet the locale was missing**: `localedef` now makes each locale a
+  directory of its own, where glibc finds them.
+- **No man pages**: they are kept now for the packages installed from here on.
+- **The NDK's own linux-arm64 tools (clang, lld, llvm-*) did not start**: they are given their
+  library directories and no longer Cortex's glibc hook.
+
 ## 1.29.7 (2026-12-05)
 
 ### Fixed
