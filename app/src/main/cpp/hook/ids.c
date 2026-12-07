@@ -804,12 +804,18 @@ static int ids_of_pid(pid_t pid, cortex_ids_t *out) {
         size_t len = strnlen(e, (size_t)(n - i));
         if (len > 11 && memcmp(e, "CORTEX_IDS=", 11) == 0) {
             cortex_ids_t ids;
-            if (ids_parse(e + 11, &ids) == 0) *out = ids;
-            return 0;
+            if (ids_parse(e + 11, &ids) == 0) {
+                *out = ids;
+                return 0;
+            }
+            return -1;
         }
         i += (ssize_t)len + 1;
     }
-    return 0;
+    // No CORTEX_IDS in the environment: the ids are unknown, not zero. Returning success with
+    // the zeroed struct made callers present the process as root with no groups (a /proc status
+    // no real process has), which strict readers of /proc (Chromium, crashpad) refuse.
+    return -1;
 }
 
 // An id call that reached the SIGSYS handler (Android's filter refuses them to apps): what the

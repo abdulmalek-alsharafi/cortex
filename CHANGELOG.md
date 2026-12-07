@@ -4,6 +4,18 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.9 (2026-12-07)
+
+### Fixed
+
+- **Chromium and Electron apps (e.g. Antigravity) crashed at startup (SIGTRAP) since 1.29.8.**
+  The 1.29.4 identity presentation rewrites `/proc/<pid>/status` for processes whose presented
+  ids differ from the app's. For a process whose environment carries no `CORTEX_IDS` (the
+  loader trampoline processes the app itself starts), `ids_of_pid()` reported success with a
+  zeroed id set, so those processes were presented as root (uid 0) with an empty `Groups:`
+  line — a status no real process has, which strict `/proc` readers refuse. `ids_of_pid()`
+  now reports the ids as unknown in that case, and such processes are left unpresented.
+
 ## 1.29.8 (2026-12-07)
 
 ### Fixed
