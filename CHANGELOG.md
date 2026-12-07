@@ -4,6 +4,21 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.10 (2026-12-07)
+
+### Fixed
+
+- **The desktop follows the screen again: rotation, portrait and landscape, phones and
+  tablets.** The client offers ExtendedDesktopSize once more (it was dropped in 1.29.3
+  after raw probe clients that never completed the size negotiation got no framebuffer
+  from Ubuntu 26.04's Xvnc; the full client flow — SetDesktopSize with the server's
+  screen id, wanted-size replay, full-frame re-request — was verified against the real
+  server with an on-device protocol probe: the server resizes and the pixels flow).
+  The framebuffer now matches the view in both orientations instead of staying at its
+  start size, so nothing is cropped, the pointer reaches every edge, windows open on
+  the visible screen, and the picture is drawn at the desktop's real resolution.
+  A desktop shorter than the view is also centred vertically now, not top-aligned.
+
 ## 1.29.9 (2026-12-07)
 
 ### Fixed

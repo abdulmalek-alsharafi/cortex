@@ -173,7 +173,7 @@ class DesktopView(context: Context) : View(context), RfbClient.Listener {
         val contentW = bmp.width * scale
         val contentH = bmp.height * scale
         offsetX = if (contentW <= width) (width - contentW) / 2 else offsetX.coerceIn(width - contentW, 0f)
-        offsetY = if (contentH <= height) 0f else offsetY.coerceIn(height - contentH, 0f)
+        offsetY = if (contentH <= height) (height - contentH) / 2 else offsetY.coerceIn(height - contentH, 0f)
         matrix.setScale(scale, scale)
         matrix.postTranslate(offsetX, offsetY)
         matrix.invert(inverse)

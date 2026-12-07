@@ -16,8 +16,9 @@ import java.util.zip.Inflater
  * socket only the app can open, so it asks for no password ("None" security). The framebuffer is kept
  * as ARGB ints (as Android's Bitmap.setPixels() takes them); pixels come as Raw rectangles (no
  * compression: the socket is in the same phone) and CopyRect, the cursor's shape as its own pseudo
- * rectangle, and the clipboard as UTF-8 through TigerVNC's extended clipboard. The screen keeps the
- * size the server was started with (see the encodings in the handshake for why it is not renegotiated).
+ * rectangle, and the clipboard as UTF-8 through TigerVNC's extended clipboard. The screen follows
+ * the size the view asks for, through ExtendedDesktopSize and SetDesktopSize (the server is
+ * started with -AcceptSetDesktopSize, and it sends the framebuffer once the size is settled).
  *
  * Plain Kotlin on streams, so that it is tested on a computer against a real Xvnc.
  */
@@ -130,13 +131,15 @@ class RfbClient(input: InputStream, output: OutputStream, private val listener: 
             writeByte(8)
             writeByte(0)
             write(ByteArray(3))
-            // ExtendedDesktopSize is NOT offered: Ubuntu 26.04's Xvnc answers a client that offers
-            // it with size and cursor rectangles only and never sends the framebuffer itself
-            // (checked against the real server: the same handshake without it gets the whole screen
-            // at once), which left the Desktop screen black but for the pointer. DesktopSize stays.
+            // ExtendedDesktopSize IS offered: without it the server never reports that it can
+            // change size, so the screen kept its start size forever (a rotated phone showed a
+            // cropped, scaled strip). The server withholds the framebuffer only until the size
+            // is settled with SetDesktopSize — which requestSize() sends (a size asked for too
+            // early is replayed by readExtendedDesktopSize) — and then the pixels flow; checked
+            // against the real server with an on-device protocol probe (2026-12-07).
             val encodings = intArrayOf(
                 ENCODING_COPY_RECT, ENCODING_RAW, PSEUDO_DESKTOP_SIZE,
-                PSEUDO_CURSOR, PSEUDO_LAST_RECT, PSEUDO_EXTENDED_CLIPBOARD
+                PSEUDO_CURSOR, PSEUDO_LAST_RECT, PSEUDO_EXTENDED_DESKTOP_SIZE, PSEUDO_EXTENDED_CLIPBOARD
             )
             writeByte(MSG_SET_ENCODINGS)
             writeByte(0)
