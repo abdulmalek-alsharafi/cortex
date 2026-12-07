@@ -3,6 +3,7 @@ package org.cortex.terminal
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
@@ -17,44 +18,70 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.PreferenceManager
+import org.cortex.terminal.emulator.TerminalColor
+import org.cortex.terminal.view.Chrome
+import org.cortex.terminal.view.showInChrome
 
 /**
  * Settings' "Keys & Passwords" screen: the vault of [VaultStore] as a list — every user,
  * service and key of the environment in one place, to see, copy, change and add to.
+ * Drawn in the app's own chrome (the terminal colour scheme, its cards and buttons), the
+ * way the desktop screen and the dialogs are, so it reads as part of this app.
  */
 class VaultActivity : AppCompatActivity() {
 
     private lateinit var listBox: LinearLayout
     private var entries: MutableList<VaultStore.Entry> = mutableListOf()
+    private lateinit var p: Chrome.Palette
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = getString(R.string.vault_title)
-        val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
+        // The app's own colours: the chosen terminal scheme, applied the way the desktop
+        // screen applies it
+        val themeKey = PreferenceManager.getDefaultSharedPreferences(this)
+            .getString("terminal_theme", "amoled") ?: "amoled"
+        TerminalColor.applyTheme(themeKey)
+        Chrome.apply(TerminalColor.SCHEMES.getValue(TerminalColor.currentThemeId))
+        p = Chrome.palette
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(p.bar)
+        }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(10), dp(12), dp(4))
         }
         bar.addView(Button(this).apply {
             text = getString(R.string.vault_collect)
+            setTextColor(p.text)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            background = Chrome.buttonBackground(p, dp(18).toFloat(), dp(1), filled = false)
             setOnClickListener { collect() }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
         bar.addView(Button(this).apply {
             text = getString(R.string.vault_add)
+            setTextColor(p.onAccent)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = Typeface.DEFAULT_BOLD
+            background = Chrome.buttonBackground(p, dp(18).toFloat(), dp(1), filled = true)
             setOnClickListener { edit(null) }
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(bar)
         root.addView(TextView(this).apply {
             text = getString(R.string.vault_hint)
-            setPadding(dp(16), 0, dp(16), dp(8))
+            setTextColor(p.textDim)
+            setPadding(dp(16), dp(6), dp(16), dp(8))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
         })
         listBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), 0, dp(8), dp(16))
+            setPadding(dp(10), 0, dp(10), dp(16))
         }
         root.addView(ScrollView(this).apply { addView(listBox) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -65,26 +92,51 @@ class VaultActivity : AppCompatActivity() {
     }
 
     private fun render() {
-        val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
         listBox.removeAllViews()
         for (kind in VaultStore.Kind.values()) {
             val group = entries.filter { it.kind == kind }
             if (group.isEmpty()) continue
             listBox.addView(TextView(this).apply {
                 text = getString(kindTitle(kind))
+                setTextColor(p.textDim)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(dp(8), dp(14), dp(8), dp(4))
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(6), dp(16), dp(6), dp(6))
+                setTypeface(typeface, Typeface.BOLD)
             })
             for (e in group) {
-                listBox.addView(TextView(this).apply {
-                    val sub = listOf(e.title, e.username).filter { it.isNotBlank() }.joinToString(" · ")
-                    text = (if (e.secret.isBlank()) sub + "  —  " + getString(R.string.vault_not_saved) else sub)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = Chrome.keyBackground(p, dp(14).toFloat(), dp(1))
+                    setPadding(dp(14), dp(11), dp(14), dp(11))
+                    isClickable = true
                     setOnClickListener { show(e) }
+                }
+                card.addView(TextView(this).apply {
+                    text = e.title
+                    setTextColor(p.text)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
                 })
+                val sub = StringBuilder()
+                if (e.username.isNotBlank()) sub.append(e.username)
+                if (e.details.isNotBlank()) {
+                    if (sub.isNotEmpty()) sub.append(" · ")
+                    sub.append(e.details.lineSequence().first())
+                }
+                if (e.secret.isBlank()) {
+                    if (sub.isNotEmpty()) sub.append("  —  ")
+                    sub.append(getString(R.string.vault_not_saved))
+                }
+                if (sub.isNotEmpty()) {
+                    card.addView(TextView(this).apply {
+                        text = sub.toString()
+                        setTextColor(p.textDim)
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setPadding(0, dp(2), 0, 0)
+                    })
+                }
+                listBox.addView(card, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) })
             }
         }
     }
@@ -114,12 +166,10 @@ class VaultActivity : AppCompatActivity() {
                 Toast.makeText(this, getString(R.string.vault_copied), Toast.LENGTH_SHORT).show()
             }
         }
-        dialog.show()
+        dialog.showInChrome()
     }
 
     private fun edit(e: VaultStore.Entry?) {
-        val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
@@ -131,18 +181,17 @@ class VaultActivity : AppCompatActivity() {
             setSelection(kinds.indexOf(e?.kind ?: VaultStore.Kind.NOTE))
         }
         if (e == null) box.addView(spinner)
-        val titleIn = EditText(this).apply { hint = getString(R.string.vault_field_title); setText(e?.title ?: "") }
-        val userIn = EditText(this).apply { hint = getString(R.string.vault_field_user); setText(e?.username ?: "") }
-        val secretIn = EditText(this).apply {
-            hint = getString(R.string.vault_field_secret)
-            setText(e?.secret ?: "")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        fun field(hintRes: Int, value: String, multiLine: Boolean = false) = EditText(this).apply {
+            hint = getString(hintRes)
+            setText(value)
+            setTextColor(p.text)
+            setHintTextColor(p.textFaint)
+            if (multiLine) inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         }
-        val detailsIn = EditText(this).apply {
-            hint = getString(R.string.vault_field_details)
-            setText(e?.details ?: "")
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        }
+        val titleIn = field(R.string.vault_field_title, e?.title ?: "")
+        val userIn = field(R.string.vault_field_user, e?.username ?: "")
+        val secretIn = field(R.string.vault_field_secret, e?.secret ?: "", multiLine = true)
+        val detailsIn = field(R.string.vault_field_details, e?.details ?: "", multiLine = true)
         box.addView(titleIn); box.addView(userIn); box.addView(secretIn); box.addView(detailsIn)
 
         val builder = AlertDialog.Builder(this)
@@ -182,7 +231,7 @@ class VaultActivity : AppCompatActivity() {
                 render()
             }
         }
-        builder.show()
+        builder.showInChrome()
     }
 
     private fun collect() {

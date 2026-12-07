@@ -184,14 +184,28 @@ class DesktopView(context: Context) : View(context), RfbClient.Listener {
     private fun followPointer() {
         val bmp = bitmap ?: return
         val scale = baseScale * zoom
+        // When the whole desktop fits the view there is nothing to pan: the offsets belong to
+        // updateMatrix(), which centres the desktop and rebuilds the matrix with them. Shifting
+        // them here without rebuilding the matrix drew the cursor away from the pointer it
+        // stood for: in portrait (the desktop fits, centred) the arrow stopped short of the
+        // edges and clicks landed away from it, while in landscape (the desktop is taller
+        // than the view) this took the updateMatrix() path and stayed exact.
+        if (bmp.width * scale <= width && bmp.height * scale <= height) {
+            invalidate()
+            return
+        }
         val margin = 48 * resources.displayMetrics.density
         val sx = pointerX * scale + offsetX
         val sy = pointerY * scale + offsetY
-        if (sx < margin) offsetX += margin - sx
-        if (sx > width - margin) offsetX -= sx - (width - margin)
-        if (sy < margin) offsetY += margin - sy
-        if (sy > height - margin) offsetY -= sy - (height - margin)
-        if (bmp.width * scale > width || bmp.height * scale > height) updateMatrix() else invalidate()
+        if (bmp.width * scale > width) {
+            if (sx < margin) offsetX += margin - sx
+            if (sx > width - margin) offsetX -= sx - (width - margin)
+        }
+        if (bmp.height * scale > height) {
+            if (sy < margin) offsetY += margin - sy
+            if (sy > height - margin) offsetY -= sy - (height - margin)
+        }
+        updateMatrix()
     }
 
     override fun onDraw(canvas: Canvas) {

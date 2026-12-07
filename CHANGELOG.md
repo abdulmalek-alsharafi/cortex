@@ -4,6 +4,34 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.12 (2026-12-07)
+
+### Fixed
+
+- **The touchpad's pointer was not where it clicked in portrait.** When the whole desktop
+  fits the view (the portrait case, where the desktop is centred), the code that keeps the
+  pointer in view shifted the drawing offsets without rebuilding the transform — but the
+  desktop bitmap is drawn with the transform while the cursor is drawn with the offsets, so
+  the two parted company: the arrow stopped up to a margin short of the edges and clicks
+  landed away from where the arrow stood. In landscape the desktop is taller than the view,
+  that code rebuilt the transform, and everything stayed exact — which is why only portrait
+  was wrong. The offsets now move only on an axis the desktop actually overflows, and the
+  transform is always rebuilt with them, so the arrow and the click are the same point in
+  both orientations.
+- **The vault seeded a system account.** "nobody" (a nologin system account that can never
+  hold a password) was listed among the users; the seed now takes real login users only,
+  and a stored nobody entry is dropped on load.
+
+### Changed
+
+- **The desktop uses the whole screen, the camera's area too.** The window now extends
+  into the display cutout (its mode is set on the desktop screen) and no cutout inset is
+  padded away, so in landscape no black strip takes the camera's place.
+- **The Keys & Passwords screen wears the app's own design.** It is drawn in the terminal
+  colour scheme (the palette the desktop screen and the dialogs use): its bars, cards and
+  buttons, accent for the primary action, and its dialogs in the app's chrome — instead of
+  the plain system widgets it opened with in 1.29.11.
+
 ## 1.29.11 (2026-12-07)
 
 ### Fixed

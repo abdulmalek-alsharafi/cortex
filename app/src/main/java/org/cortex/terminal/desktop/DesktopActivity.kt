@@ -69,6 +69,16 @@ class DesktopActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // The desktop takes the whole screen, the camera's corner of it too: by default the
+        // system keeps the window clear of the display cutout, and a black strip takes the
+        // camera's place (in landscape the strip runs down the side).
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            window.attributes.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+            window.attributes.layoutInDisplayCutoutMode =
+                android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = p.bar
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -120,7 +130,8 @@ class DesktopActivity : AppCompatActivity() {
             addView(keyBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (42 * density).toInt()))
         }
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
+            // No cutout inset here: the desktop draws under the camera as well (see onCreate)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets

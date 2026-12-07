@@ -47,6 +47,9 @@ object VaultStore {
                     o.optString("details"), o.optLong("updatedAt")
                 )
             }
+            // The first seed also listed system accounts that can never log in (nobody);
+            // they are not users of anyone's vault
+            out.removeAll { it.kind == Kind.USER && (it.username == "nobody" || it.username == "nogroup") }
             out
         } catch (e: Exception) {
             mutableListOf()
@@ -80,7 +83,10 @@ object VaultStore {
                 val p = line.split(":")
                 if (p.size < 7) continue
                 val uid = p[2].toIntOrNull() ?: continue
-                if (uid >= 1000 || p[0] == "root") {
+                // Real login users only: system accounts (nobody and friends) have a nologin
+                // or false shell and a five-digit uid, and can never hold a password to save
+                val loginShell = !p[6].endsWith("nologin") && !p[6].endsWith("false")
+                if (((uid >= 1000 && uid < 60000) || p[0] == "root") && loginShell) {
                     out += Entry(newId(), Kind.USER, "Linux user", p[0], "", "uid $uid, shell ${p[6]}", now)
                 }
             }
