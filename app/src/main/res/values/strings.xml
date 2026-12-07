@@ -125,7 +125,7 @@
     <string name="vault_title">Keys &amp; Passwords</string>
     <string name="vault_collect">Collect keys</string>
     <string name="vault_add">Add</string>
-    <string name="vault_hint">Kept only in this app's private storage on this phone. A user's password saved here is applied to the system too; a password the system already has cannot be read back (it keeps only a hash) — save it here once and it is kept here.</string>
+    <string name="vault_hint">Kept only in this app\'s private storage on this phone. A user\'s password saved here is applied to the system too; a password the system already has cannot be read back (it keeps only a hash) — save it here once and it is kept here.</string>
     <string name="vault_not_saved">not saved yet</string>
     <string name="vault_close">Close</string>
     <string name="vault_edit">Edit</string>
