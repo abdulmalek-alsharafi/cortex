@@ -24,7 +24,7 @@ object ChromeDialog {
         val density = dialog.context.resources.displayMetrics.density
         val hairline = density.toInt().coerceAtLeast(1)
         dialog.window?.setBackgroundDrawable(
-            InsetDrawable(Chrome.rounded(p.bar, 20 * density, p.outline, hairline), (16 * density).toInt())
+            InsetDrawable(Chrome.glass(p.bar, 20 * density, p.outline, hairline, p.dark), (16 * density).toInt())
         )
         // The title, the message and the buttons are made when the dialog is shown
         dialog.setOnShowListener {

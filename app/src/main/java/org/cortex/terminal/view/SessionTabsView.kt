@@ -84,7 +84,7 @@ class SessionTabsView @JvmOverloads constructor(
     /** Draws the tabs again in the colors of the scheme now in use. */
     fun applyPalette() {
         val p = Chrome.palette
-        setBackgroundColor(p.bar)
+        background = Chrome.glassBar(p)
         newButton.setTextColor(p.accent)
         newButton.background = Chrome.ripple(Chrome.rounded(0, dp(8).toFloat()), Chrome.withAlpha(p.accent, 60), dp(8).toFloat())
         rebuild()
@@ -122,7 +122,8 @@ class SessionTabsView @JvmOverloads constructor(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(10), 0, dp(if (isActive) 3 else 10), 0)
             background = Chrome.ripple(
-                Chrome.rounded(if (isActive) p.accentSoft else 0, radius),
+                if (isActive) Chrome.glass(p.accentSoft, radius, p.accent, dp(1), p.dark)
+                else Chrome.glass(p.raised, radius, p.outline, dp(1), p.dark),
                 Chrome.withAlpha(p.accent, 50),
                 radius
             )

@@ -137,14 +137,14 @@ class TerminalSearchBar @JvmOverloads constructor(
         val p = Chrome.palette
         val d = resources.displayMetrics.density
         val hairline = d.toInt().coerceAtLeast(1)
-        setBackgroundColor(p.bar)
-        input.background = Chrome.rounded(p.raised, 22 * d, p.outline, hairline)
+        background = Chrome.glassBar(p)
+        input.background = Chrome.glass(p.raised, 22 * d, p.outline, hairline, p.dark)
         input.setTextColor(p.text)
         input.setHintTextColor(p.textFaint)
         countText.setTextColor(p.textDim)
         for (b in iconButtons) {
             b.background = Chrome.ripple(
-                Chrome.rounded(p.raised, 24 * d, p.outline, hairline), Chrome.withAlpha(p.accent, 70), 24 * d
+                Chrome.glass(p.raised, 24 * d, p.outline, hairline, p.dark), Chrome.withAlpha(p.accent, 70), 24 * d
             )
             b.setColorFilter(p.text)
         }

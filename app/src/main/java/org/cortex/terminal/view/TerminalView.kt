@@ -1245,7 +1245,7 @@ class TerminalView @JvmOverloads constructor(
             orientation = LinearLayout.HORIZONTAL
             val pad = (4 * density).toInt()
             setPadding(pad, pad, pad, pad)
-            background = Chrome.rounded(p.raised, 14 * density, p.outline, hairline)
+            background = Chrome.glass(p.raised, 14 * density, p.outline, hairline, p.dark)
             elevation = 8f * density
         }
 
@@ -1259,7 +1259,7 @@ class TerminalView @JvmOverloads constructor(
                 val hPad = (14 * density).toInt()
                 val vPad = (10 * density).toInt()
                 setPadding(hPad, vPad, hPad, vPad)
-                background = Chrome.ripple(Chrome.rounded(p.raised, 10 * density), Chrome.withAlpha(p.accent, 70), 10 * density)
+                background = Chrome.ripple(Chrome.glass(p.raised, 10 * density, dark = p.dark), Chrome.withAlpha(p.accent, 70), 10 * density)
                 setOnClickListener { onClick() }
             }
         }

@@ -4,6 +4,21 @@ What changed in each version of Cortex Terminal, newest first. The release workf
 of a GitHub release from the section of its version here. Older versions are described on the
 [GitHub releases](https://github.com/ssfuisu/cortex/releases) page.
 
+## 1.29.15 (2026-12-08) — experimental glass, pre-release only
+
+### Changed
+
+- **Experimental native glass look for the whole interface around the terminal.** Every
+  chrome surface is now drawn as glass in the scheme's own colors: a translucent gradient
+  body that is lighter and more opaque at the top, a soft sheen fading down from the top
+  edge, and a bright hairline edge. It covers the session tabs, the extra keys, the bottom
+  bar, the drawer and its buttons and session cards, the search bar, all dialogs, the
+  desktop screen's key bar, the Keys & Passwords cards, and the Settings and Vault top bars
+  over a gradient backdrop. The glass is faked with gradients, not a real backdrop blur, so
+  the terminal itself is untouched: its background and text stay solid and exactly as fast
+  to redraw as before. Published as a pre-release only, so the in-app updater keeps
+  offering 1.29.14 as the latest stable release.
+
 ## 1.29.14 (2026-12-07)
 
 ### Fixed

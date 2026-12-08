@@ -101,7 +101,7 @@ class VaultActivity : AppCompatActivity() {
         // take the palette here.
         window.setBackgroundDrawable(ColorDrawable(p.bg))
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.setBackgroundDrawable(ColorDrawable(p.bar))
+        supportActionBar?.setBackgroundDrawable(Chrome.glassBar(p))
         supportActionBar?.title = SpannableString(getString(R.string.vault_title)).apply {
             setSpan(ForegroundColorSpan(p.text), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }

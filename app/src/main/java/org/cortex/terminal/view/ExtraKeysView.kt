@@ -87,7 +87,7 @@ class ExtraKeysView @JvmOverloads constructor(
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(Chrome.palette.bar)
+        background = Chrome.glassBar(Chrome.palette)
         setPadding(0, 0, 0, 0)
         setKeys(ExtraKeysLayout.DEFAULT_ROWS)
     }
@@ -352,7 +352,7 @@ class ExtraKeysView @JvmOverloads constructor(
 
     /** Draws the keys again in the colors of the scheme now in use. */
     fun applyPalette() {
-        setBackgroundColor(Chrome.palette.bar)
+        background = Chrome.glassBar(Chrome.palette)
         for (btn in keyButtons) styleKey(btn, false)
         updateModifierStyles()
     }

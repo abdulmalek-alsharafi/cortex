@@ -3,7 +3,6 @@ package org.cortex.terminal
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -551,22 +550,20 @@ class MainActivity : AppCompatActivity() {
         drawerLayout.setScrimColor(Chrome.withAlpha(Chrome.BLACK, 150))
         binding.sessionTabs.applyPalette()
         binding.tabsDivider.setBackgroundColor(p.outline)
-        binding.bottomBarContainer.setBackgroundColor(p.bar)
+        binding.bottomBarContainer.background = Chrome.glassBar(p)
         extraKeysView.applyPalette()
         searchBar.applyPalette()
 
         // The drawer: the bar's color, rounded on the side that meets the terminal
         val corner = 24 * density
-        binding.navDrawer.background = GradientDrawable().apply {
-            setColor(p.bar)
-            cornerRadii = floatArrayOf(0f, 0f, corner, corner, corner, corner, 0f, 0f)
-            setStroke(hairline, p.outline)
-        }
+        binding.navDrawer.background = Chrome.glassCorners(
+            p.bar, floatArrayOf(0f, 0f, corner, corner, corner, corner, 0f, 0f), p.outline, hairline, p.dark
+        )
         binding.drawerTitle.setTextColor(p.text)
         binding.drawerDivider.setBackgroundColor(p.outline)
         binding.drawerSessionsLabel.setTextColor(p.textFaint)
         fun roundButton() = Chrome.ripple(
-            Chrome.rounded(p.raised, 22 * density, p.outline, hairline), Chrome.withAlpha(p.accent, 70), 22 * density
+            Chrome.glass(p.raised, 22 * density, p.outline, hairline, p.dark), Chrome.withAlpha(p.accent, 70), 22 * density
         )
         layoutUpdateBadge.background = roundButton()
         btnDrawerSettings.background = roundButton()

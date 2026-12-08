@@ -22,6 +22,40 @@ class ChromeTest {
     }
 
     @Test
+    fun glassColorsAreTranslucentAndLighterAtTheTop() {
+        val color = Chrome.rgb(0x30, 0x30, 0x40)
+        val dark = Chrome.glassColors(color, dark = true)
+        assertEquals(228, dark[0] ushr 24)
+        assertEquals(188, dark[1] ushr 24)
+        assertTrue("the top of the glass is lighter than the bottom", Chrome.luminance(dark[0]) > Chrome.luminance(dark[1]))
+        assertTrue("the top of the glass is lighter than the color itself", Chrome.luminance(dark[0]) > Chrome.luminance(color))
+        assertTrue("the bottom of dark glass is darker than the color itself", Chrome.luminance(dark[1]) < Chrome.luminance(color))
+
+        val light = Chrome.glassColors(Chrome.rgb(0xcc, 0xcc, 0xd4), dark = false)
+        assertEquals(228, light[0] ushr 24)
+        assertEquals(188, light[1] ushr 24)
+        assertTrue("light glass too is lighter at the top", Chrome.luminance(light[0]) > Chrome.luminance(light[1]))
+    }
+
+    @Test
+    fun glassEdgeAndSheenFadeTheWayGlassDoes() {
+        assertEquals(175, Chrome.glassEdge(Chrome.rgb(0x30, 0x30, 0x40), dark = true) ushr 24)
+        val sheenDark = Chrome.glassSheen(dark = true)
+        assertEquals(64, sheenDark[0] ushr 24)
+        assertEquals(0, sheenDark[1] ushr 24)
+        val sheenLight = Chrome.glassSheen(dark = false)
+        assertEquals(88, sheenLight[0] ushr 24)
+        assertEquals(0, sheenLight[1] ushr 24)
+    }
+
+    @Test
+    fun glassDrawableIsTheBodyAndItsSheen() {
+        val glass = Chrome.glass(Chrome.rgb(0x30, 0x30, 0x40), 12f, Chrome.rgb(0x50, 0x50, 0x60), 2, dark = true)
+        assertTrue(glass is android.graphics.drawable.LayerDrawable)
+        assertEquals(2, (glass as android.graphics.drawable.LayerDrawable).numberOfLayers)
+    }
+
+    @Test
     fun luminanceAndContrastFollowWcag() {
         assertEquals(0f, Chrome.luminance(Chrome.BLACK), 0.0001f)
         assertEquals(1f, Chrome.luminance(Chrome.WHITE), 0.0001f)

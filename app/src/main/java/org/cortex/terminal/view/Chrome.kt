@@ -3,6 +3,7 @@ package org.cortex.terminal.view
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import org.cortex.terminal.emulator.TerminalColor
@@ -157,6 +158,80 @@ object Chrome {
             if (strokePx > 0) setStroke(strokePx, strokeColor)
         }
 
+    // ---- Glass (experimental) ----------------------------------------------------------------
+    //
+    // A native glass look for the chrome around the terminal, in the way of Apple's liquid glass:
+    // a translucent body whose top catches more light than its bottom, a soft sheen that fades
+    // down from the top edge, and a bright hairline edge. It is faked with gradients, not a real
+    // backdrop blur: the views sit over the terminal, whose text must stay sharp and cheap to
+    // redraw, and a real blur of a surface that repaints on every keystroke would cost frames.
+    // The terminal's own background and text are never glass: reading comes first.
+
+    /**
+     * The two ends (top, bottom) of a glass body of [color] on a scheme that is dark when [dark]:
+     * the top is mixed toward white and kept almost opaque, the bottom keeps more of the color
+     * and lets more of what is behind it through. Plain integers, like the rest of this object,
+     * so the JVM tests can hold them.
+     */
+    fun glassColors(color: Int, dark: Boolean): IntArray {
+        val top = mix(color, WHITE, if (dark) 0.20f else 0.42f)
+        val bottom = mix(color, if (dark) BLACK else WHITE, if (dark) 0.10f else 0.12f)
+        return intArrayOf(withAlpha(top, 228), withAlpha(bottom, 188))
+    }
+
+    /** The bright edge of a glass body of [color]: the color lifted toward white, translucent. */
+    fun glassEdge(color: Int, dark: Boolean): Int =
+        withAlpha(mix(color, WHITE, if (dark) 0.38f else 0.55f), 175)
+
+    /** The sheen on the top of a glass body: white at [alpha], fading to nothing at the bottom. */
+    fun glassSheen(dark: Boolean): IntArray =
+        intArrayOf(withAlpha(WHITE, if (dark) 64 else 88), withAlpha(WHITE, 0))
+
+    private fun glassBase(color: Int, dark: Boolean, strokeColor: Int, strokePx: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, glassColors(color, dark)).apply {
+            shape = GradientDrawable.RECTANGLE
+            if (strokePx > 0) setStroke(strokePx, glassEdge(strokeColor, dark))
+        }
+
+    private fun glassSheenDrawable(radiusPx: Float, dark: Boolean): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, glassSheen(dark)).apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusPx
+        }
+
+    /**
+     * A glass body of [color]: the gradient of [glassColors], the sheen over it, and the bright
+     * edge when [strokePx] is more than 0. [dark] is the scheme's own, from the palette.
+     */
+    fun glass(color: Int, radiusPx: Float, strokeColor: Int = 0, strokePx: Int = 0, dark: Boolean): Drawable {
+        val base = glassBase(color, dark, strokeColor, strokePx).apply { cornerRadius = radiusPx }
+        return LayerDrawable(arrayOf<Drawable>(base, glassSheenDrawable(radiusPx, dark)))
+    }
+
+    /** A glass body with a corner radius per corner (the drawer, rounded only where it meets the terminal). */
+    fun glassCorners(color: Int, cornerRadii: FloatArray, strokeColor: Int = 0, strokePx: Int = 0, dark: Boolean): Drawable {
+        val base = glassBase(color, dark, strokeColor, strokePx).apply { this.cornerRadii = cornerRadii }
+        val sheen = glassSheenDrawable(0f, dark).apply { this.cornerRadii = cornerRadii }
+        return LayerDrawable(arrayOf<Drawable>(base, sheen))
+    }
+
+    /**
+     * A bar (tabs, keys, search, the desktop's key row) as one sheet of glass: a translucent
+     * gradient of the palette's bar color, lighter at the top. Square corners; the bar's own
+     * layout gives it its place.
+     */
+    fun glassBar(p: Palette): Drawable =
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, glassColors(p.bar, p.dark)).apply {
+            shape = GradientDrawable.RECTANGLE
+        }
+
+    /** The backdrop of a whole screen (settings, the vault): an opaque fall from the background to the bar's color, so the glass on it has depth behind it. */
+    fun glassBackdrop(p: Palette): Drawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(p.bg, mix(p.bg, p.bar, 0.65f), p.bar)
+        ).apply { shape = GradientDrawable.RECTANGLE }
+
     /** [normal] that becomes [pressed] while it is pressed. */
     fun pressable(normal: Drawable, pressed: Drawable): StateListDrawable =
         StateListDrawable().apply {
@@ -168,32 +243,32 @@ object Chrome {
     fun ripple(content: Drawable, rippleColor: Int, radiusPx: Float): RippleDrawable =
         RippleDrawable(ColorStateList.valueOf(rippleColor), content, rounded(WHITE, radiusPx))
 
-    /** A key of the keys bar: flat, a little lighter than the bar. */
+    /** A key of the keys bar: a body of glass a little lighter than the bar, brighter while pressed. */
     fun keyBackground(p: Palette, radiusPx: Float, strokePx: Int): Drawable =
         pressable(
-            rounded(p.raised, radiusPx, p.outline, strokePx),
-            rounded(p.raisedHigh, radiusPx, p.outline, strokePx)
+            glass(p.raised, radiusPx, p.outline, strokePx, p.dark),
+            glass(p.raisedHigh, radiusPx, p.outline, strokePx, p.dark)
         )
 
-    /** A flush rectangular key (Termux style): seamless with the bar, borderless, sharp corners. */
+    /** A flush rectangular key (Termux style): seamless with the bar, borderless, sharp corners; glass only in its light, so the row still reads as one surface. */
     fun flatKeyBackground(p: Palette): Drawable =
         pressable(
-            rounded(p.bar, 0f),
-            rounded(p.raisedHigh, 0f)
+            glass(p.bar, 0f, dark = p.dark),
+            glass(p.raisedHigh, 0f, dark = p.dark)
         )
 
-    /** A key that is on (CTRL or ALT waiting for a key): the accent. */
+    /** A key that is on (CTRL or ALT waiting for a key): the accent, as glass. */
     fun activeKeyBackground(p: Palette, radiusPx: Float, strokePx: Int): Drawable =
         pressable(
-            rounded(p.accent, radiusPx, p.accent, strokePx),
-            rounded(mix(p.accent, p.fg, 0.25f), radiusPx, p.accent, strokePx)
+            glass(p.accent, radiusPx, p.accent, strokePx, p.dark),
+            glass(mix(p.accent, p.fg, 0.25f), radiusPx, p.accent, strokePx, p.dark)
         )
 
-    /** A button of the drawer: the tonal one, or the filled one with the accent. */
+    /** A button of the drawer: the tonal one as clear glass, or the filled one with the accent as tinted glass. */
     fun buttonBackground(p: Palette, radiusPx: Float, strokePx: Int, filled: Boolean): Drawable =
         if (filled) {
-            ripple(rounded(p.accent, radiusPx), withAlpha(p.onAccent, 70), radiusPx)
+            ripple(glass(p.accent, radiusPx, dark = p.dark), withAlpha(p.onAccent, 70), radiusPx)
         } else {
-            ripple(rounded(p.raised, radiusPx, p.outline, strokePx), withAlpha(p.accent, 70), radiusPx)
+            ripple(glass(p.raised, radiusPx, p.outline, strokePx, p.dark), withAlpha(p.accent, 70), radiusPx)
         }
 }

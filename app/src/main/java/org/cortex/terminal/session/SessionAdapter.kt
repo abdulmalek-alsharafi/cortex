@@ -35,8 +35,8 @@ class SessionAdapter(
         // The session on screen has the accent around it; the others sit flat on the drawer
         val radius = 14 * density
         binding.sessionItemRoot.background = Chrome.ripple(
-            if (isActive) Chrome.rounded(p.accentSoft, radius, p.accent, (1.5f * density).toInt())
-            else Chrome.rounded(p.raised, radius, p.outline, density.toInt().coerceAtLeast(1)),
+            if (isActive) Chrome.glass(p.accentSoft, radius, p.accent, (1.5f * density).toInt(), p.dark)
+            else Chrome.glass(p.raised, radius, p.outline, density.toInt().coerceAtLeast(1), p.dark),
             Chrome.withAlpha(p.accent, 60),
             radius
         )

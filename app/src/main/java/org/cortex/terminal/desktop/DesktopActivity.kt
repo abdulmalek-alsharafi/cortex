@@ -125,7 +125,7 @@ class DesktopActivity : AppCompatActivity() {
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(p.bar)
+            background = Chrome.glassBar(p)
             addView(surface, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(keyBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (42 * density).toInt()))
         }
@@ -177,7 +177,7 @@ class DesktopActivity : AppCompatActivity() {
         key(getString(R.string.desktop_stop)) { stopDesktop() }
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setBackgroundColor(p.bar)
+            background = Chrome.glassBar(p)
             addView(row, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
     }

@@ -34,8 +34,8 @@ class SettingsActivity : AppCompatActivity() {
         )
         val p = org.cortex.terminal.view.Chrome.palette
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.bg))
-        findViewById<android.view.View>(R.id.settings_root).setBackgroundColor(p.bg)
-        supportActionBar?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(p.bar))
+        findViewById<android.view.View>(R.id.settings_root).background = org.cortex.terminal.view.Chrome.glassBackdrop(p)
+        supportActionBar?.setBackgroundDrawable(org.cortex.terminal.view.Chrome.glassBar(p))
         supportActionBar?.title = android.text.SpannableString(getString(R.string.settings_title)).apply {
             setSpan(android.text.style.ForegroundColorSpan(p.text), 0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }

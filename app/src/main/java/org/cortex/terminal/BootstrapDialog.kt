@@ -25,7 +25,7 @@ class BootstrapDialog(activity: Activity) {
     init {
         val p = Chrome.palette
         val density = activity.resources.displayMetrics.density
-        view.background = Chrome.rounded(p.bar, 24 * density, p.outline, density.toInt().coerceAtLeast(1))
+        view.background = Chrome.glass(p.bar, 24 * density, p.outline, density.toInt().coerceAtLeast(1), p.dark)
         view.findViewById<TextView>(R.id.bootstrapTitle).setTextColor(p.text)
         view.findViewById<TextView>(R.id.bootstrapMessage).setTextColor(p.textDim)
         percent.setTextColor(p.textDim)
